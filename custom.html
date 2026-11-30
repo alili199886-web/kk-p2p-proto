@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>自定义赛事坐庄 · 交互原型 v1.3</title>
+<title>自定义赛事坐庄 · 交互原型 v1.4</title>
 <style>
 *{margin:0;padding:0;box-sizing:border-box;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;-webkit-tap-highlight-color:transparent}
 body{background:#e8eaed;display:flex;justify-content:center;align-items:flex-start;min-height:100vh;padding:20px;gap:20px;flex-wrap:wrap}
@@ -240,12 +240,8 @@ input:focus{border-color:#FF8C00}
 
 <!-- ═════════ 赛果 ═════════ -->
 <div class="page" id="pg-results" style="background:#F2F3F5">
-  <div style="background:#fff;padding:12px 14px" class="row">
-    <span style="font-size:16px;font-weight:700;color:#222">赛果</span>
-    <span class="grow"></span>
-  </div>
-  <div style="background:#fff;padding:0 10px 8px;border-bottom:1px solid #f0f0f0">
-    <div style="display:flex;gap:6px;overflow-x:auto;padding:6px 0" id="res-dates"></div>
+  <div style="background:#fff;padding:8px 10px;border-bottom:1px solid #f0f0f0">
+    <div style="display:flex;gap:6px;overflow-x:auto;padding:2px 0" id="res-dates"></div>
   </div>
   <div class="scroll" style="padding:8px 10px 76px" id="results-list"></div>
 </div>
@@ -4826,7 +4822,6 @@ function renderResults(){
     <div style="font-size:13px;font-weight:700">${d}</div><div style="font-size:10px;margin-top:1px;opacity:.9">${w}</div></div>`).join('');
   const done=CM.filter(c=>c.state==='settled');
   $('results-list').innerHTML=done.length?done.map(c=>{
-    const S=cmSettle(c);
     return `<div class="card" style="padding:10px 12px;margin-bottom:10px">
       <div class="row" style="margin-bottom:6px">
         <span class="muted" style="font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:60%">${c.title||c.league}</span>
@@ -4844,10 +4839,6 @@ function renderResults(){
           <div style="font-size:19px;font-weight:800;color:#222;letter-spacing:1px">${c.score[0]} - ${c.score[1]}</div>
         </div>
       </div>
-      ${c.mine?`<div class="row" style="margin-top:7px;padding-top:7px;border-top:1px dashed #f0f0f0">
-        <span class="muted nowrap" style="font-size:11px">我的坐庄</span>
-        <span class="grow"></span>
-        <span class="nowrap ${S.net>0?'win':(S.net<0?'lose':'')}" style="font-size:12px;font-weight:700">${S.net>0?'+':(S.net<0?'-':'')}${curAmt(Math.abs(S.net))}</span></div>`:''}
     </div>`}).join('')
     : `<div class="muted" style="text-align:center;padding:50px 20px">
         <div style="font-size:34px;margin-bottom:10px">📋</div>暂无已结算的赛事</div>`;
