@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>自定义赛事坐庄 · 交互原型 v1.2</title>
+<title>自定义赛事坐庄 · 交互原型 v1.3</title>
 <style>
 *{margin:0;padding:0;box-sizing:border-box;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;-webkit-tap-highlight-color:transparent}
 body{background:#e8eaed;display:flex;justify-content:center;align-items:flex-start;min-height:100vh;padding:20px;gap:20px;flex-wrap:wrap}
@@ -770,15 +770,14 @@ input:focus{border-color:#FF8C00}
     <li><b>「提交申请」按钮固定在弹窗底部</b>，不随内容滚动，表单再长也始终可见。按钮上方一行说明：提交后需运营审核，通过才上架；<b>押金在提交时冻结</b>，未通过则退回。</li>
   </ul>
 
-  <h4>汇总报表需包含私盘数据</h4>
+  <h4>汇总报表</h4>
   <ul>
-    <li>入口：我的 → <b>汇总报表</b>。本期新增要求——报表的统计范围<b>必须包含私盘（自定义赛事）</b>，不能只统计买单与投注项卖单。</li>
-    <li><b>总盈亏</b> = 买单盈亏 + 卖单盈亏 + <b>私盘盈亏</b>。三者都是已扣除平台抽佣后的净额，量纲一致可相加。</li>
-    <li>按日明细表新增<b>「私盘盈亏」一列</b>，表头为：日期 / 买单输赢 / 卖单盈亏 / 私盘盈亏 / 合计。</li>
-    <li>展开某一日时，在买单、卖单两组之后新增一组<b>「私盘（自定义赛事）」</b>，字段为：结算场次、收到投注、平台抽水、押金合计、子单笔数、本日盈亏；底部提供<b>「查看私盘 ›」</b>跳转到「卖单 → 私盘」页签。当日无私盘结算时该组不展示。</li>
-    <li>私盘盈亏的计算<b>与开盘详情的结算明细同源</b>：收到投注合计 − 命中兑付合计 = 盈亏小计，盈利部分按 APISYS 下发比例抽水后得净盈亏。报表与详情不得各算各的。</li>
-    <li>归集口径与既有一致：<b>按结算时间</b>归集，<b>只统计已结算</b>的私盘；进行中（卖出中 / 已售罄 / 已封盘 / 待审核）的私盘只计入顶部的当前快照，不计入盈亏、不随时间筛选变化。</li>
-    <li>押金与投注额<b>不可相加</b>，不设「总投入」这类合并指标。</li>
+    <li>入口：我的 → <b>汇总报表</b>。独立产品只有买单与坐庄两条线，报表不再有「投注项卖单」那一项。</li>
+    <li><b>总盈亏 = 买单盈亏 + 坐庄盈亏</b>。两者都是已扣除平台抽佣后的净额，量纲一致可相加。</li>
+    <li>按日明细表三列：<b>日期 / 买单输赢 / 坐庄盈亏 / 合计</b>。</li>
+    <li>展开某一日时，分<b>买单</b>与<b>坐庄</b>两组。坐庄组字段为：结算场次、收到投注、押金合计、子单笔数、本日盈亏；底部提供<b>「查看坐庄 ›」</b>跳转到坐庄页。当日无坐庄结算时该组不展示。<b>本期抽水为 0，不展示平台抽水行</b>。</li>
+    <li>坐庄盈亏的计算<b>与开盘详情同源</b>：收到投注合计 − 命中兑付合计 = 本场净盈亏。报表与详情不得各算各的。</li>
+    <li>归集口径：<b>按结算时间</b>归集，<b>只统计已结算</b>的盘；进行中（卖出中 / 已售罄 / 已封盘 / 待审核）的盘不计入盈亏，只在顶部以「进行中坐庄 N 场 冻结押金 X」的形式展示快照，该快照不受时间筛选影响。</li>
   </ul>
 </div>
 
@@ -4593,7 +4592,8 @@ function renderReport(){
   const days=Object.keys(D).sort().reverse();
   const T=days.reduce((a,k)=>{const v=D[k];a.bp+=v.bp;a.sp+=v.sp;a.cp+=v.cp;return a},{bp:0,sp:0,cp:0});
   const bPnl=+T.bp.toFixed(2),sPnl=+T.sp.toFixed(2),cPnl=+T.cp.toFixed(2);
-  const tot=+(bPnl+sPnl+cPnl).toFixed(2);
+  /* 独立产品无投注项卖单,总盈亏 = 买单 + 坐庄 */
+  const tot=+(bPnl+cPnl).toFixed(2);
 
   /* 当前快照:未结算与进行中,不参与时间筛选 */
   const bU=buyOrders.filter(o=>o.status==='unsettled');
@@ -4607,11 +4607,10 @@ function renderReport(){
   const rows=days.map(k=>{
     const v=D[k],open=rpOpenDay===k;
     const line=`<div class="row" style="padding:11px 14px;border-top:1px dashed #f2f3f5;font-size:13px;color:#333;cursor:pointer" onclick="rpToggleDay('${k}')">
-        <span style="flex:1.1">${k.slice(5)} <span style="color:#c9ced6;font-size:11px">${open?'⌄':'›'}</span></span>
+        <span style="flex:1.2">${k.slice(5)} <span style="color:#c9ced6;font-size:11px">${open?'⌄':'›'}</span></span>
         <span style="flex:1;text-align:right">${cell(+v.bp.toFixed(2))}</span>
-        <span style="flex:1;text-align:right">${cell(+v.sp.toFixed(2))}</span>
         <span style="flex:1;text-align:right">${cell(+v.cp.toFixed(2))}</span>
-        <span style="flex:1;text-align:right">${cell(+(v.bp+v.sp+v.cp).toFixed(2))}</span>
+        <span style="flex:1;text-align:right">${cell(+(v.bp+v.cp).toFixed(2))}</span>
       </div>`;
     if(!open)return line;
     const g=(t,cells,btn,fn)=>`<div style="padding:8px 0">
@@ -4622,8 +4621,8 @@ function renderReport(){
         <div style="margin-top:7px;font-size:12px;color:#FF8C00;font-weight:600;cursor:pointer" onclick="${fn}('${k}')">${btn} ›</div>
       </div>`;
     /* 当日无买单或无卖单时,隐藏对应分组 */
-    const gc=v.cc?g('私盘(自定义赛事)',[['结算场次',v.cc+' 场'],['收到投注',curAmt(v.csold)],['平台抽水',curAmt(v.crake)],
-      ['押金合计',curAmt(v.cdep)],['子单笔数',v.csub+' 笔'],['本日盈亏',sg(+v.cp.toFixed(2))]],'查看私盘','rpGoCm'):'';
+    const gc=v.cc?g('坐庄',[['结算场次',v.cc+' 场'],['收到投注',curAmt(v.csold)],
+      ['押金合计',curAmt(v.cdep)],['子单笔数',v.csub+' 笔'],['本日盈亏',sg(+v.cp.toFixed(2))]],'查看坐庄','rpGoCm'):'';
     const gb=v.bc?g('买单',[['买单笔数',v.bc+' 笔'],['投注金额',curAmt(v.ba)],['平台抽佣',curAmt(v.bcomm)]],'查看当日买单','rpJumpBuy'):'';
     const gs=v.sc?g('卖单',[['卖单笔数',v.sc+' 笔'],['已收单金额',curAmt(v.ssold)],['平台抽佣',curAmt(v.scomm)]],'查看当日卖单','rpJumpSell'):'';
     const dv1=(gb&&gs)?'<div style="border-top:1px dashed #eef0f2"></div>':'';
@@ -4644,29 +4643,24 @@ function renderReport(){
       </div>
       <div style="width:1px;height:26px;background:#f0f0f0"></div>
       <div style="flex:1;padding-left:12px">
-        <div style="font-size:11px;color:#9aa0a6">卖单盈亏</div>
-        <div class="${cls(sPnl)}" style="font-size:15px;font-weight:700;margin-top:2px">${sg(sPnl)}</div>
-      </div>
-      <div style="width:1px;height:26px;background:#f0f0f0"></div>
-      <div style="flex:1;padding-left:12px">
-        <div style="font-size:11px;color:#9aa0a6">私盘盈亏</div>
+        <div style="font-size:11px;color:#9aa0a6">坐庄盈亏</div>
         <div class="${cls(cPnl)}" style="font-size:15px;font-weight:700;margin-top:2px">${sg(cPnl)}</div>
       </div>
     </div>
     <div style="font-size:11px;color:#9aa0a6;margin-top:9px;border-top:1px dashed #f2f3f5;padding-top:8px">
-      待结算 ${bU.length} 笔 ${curAmt(bU.reduce((a,o)=>a+(o.amt||0),0))} · 进行中庄单 ${sO.length} 笔 冻结 ${curAmt(sO.reduce((a,l)=>a+(l.dep||0),0))} · 进行中私盘 ${cO.length} 场 冻结 ${curAmt(cO.reduce((a,c)=>a+(c.dep||0),0))}
+      待结算 ${bU.length} 笔 ${curAmt(bU.reduce((a,o)=>a+(o.amt||0),0))} · 进行中坐庄 ${cO.length} 场 冻结押金 ${curAmt(cO.reduce((a,c)=>a+(c.dep||0),0))}
     </div>
   </div>
 
   <div class="card" style="padding:0;margin-top:8px;overflow:hidden">
     <div class="row" style="padding:9px 14px;background:#FAFAFB;font-size:11px;color:#9aa0a6">
-      <span style="flex:1.1">日期</span><span style="flex:1;text-align:right">买单输赢</span>
-      <span style="flex:1;text-align:right">卖单盈亏</span><span style="flex:1;text-align:right">私盘盈亏</span><span style="flex:1;text-align:right">合计</span>
+      <span style="flex:1.2">日期</span><span style="flex:1;text-align:right">买单输赢</span>
+      <span style="flex:1;text-align:right">坐庄盈亏</span><span style="flex:1;text-align:right">合计</span>
     </div>
     <div class="row" style="padding:10px 14px;border-top:1px solid #f2f3f5;font-size:13px;font-weight:700;color:#222">
-      <span style="flex:1.15">合计</span>
+      <span style="flex:1.2">合计</span>
       <span style="flex:1;text-align:right">${cell(bPnl)}</span>
-      <span style="flex:1;text-align:right">${cell(sPnl)}</span>
+      <span style="flex:1;text-align:right">${cell(cPnl)}</span>
       <span style="flex:1;text-align:right">${cell(tot)}</span>
     </div>
     ${days.length?rows:'<div class="muted" style="text-align:center;padding:30px;font-size:12px">该区间暂无已结算数据</div>'}
