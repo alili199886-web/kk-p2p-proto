@@ -1271,6 +1271,7 @@ table.res.rep .sumrow td{background:var(--surface-3);font-weight:600}
 .cm-items2 .oit-subh:not(.none):hover{text-decoration:underline}
 .cm-subsum{font-size:12px;color:var(--ink-mute);padding:0 0 10px}
 .cm-logchips{margin:0 0 10px;flex-wrap:wrap}
+.cmvp-tabs{padding:0 8px;border-bottom:1px solid var(--line)}
 .cm-tpcard{border:1px solid var(--line);border-radius:10px;padding:12px}
 .cm-tprow{display:flex;align-items:center;justify-content:space-between;font-size:12.5px;color:var(--ink-mute);margin-top:8px}
 .cm-tprow:first-child{margin-top:0}
@@ -2865,7 +2866,7 @@ const S={
   /* 自定义赛事坐庄 */
   cmFilter:"自定义赛事", cmCur:null, cmFrom:"sport", cmTab:"全部", cmFold:new Set(),
   cmLive:false, cmOwn:null, cmSubOpen:new Set(), cmState:"全部", resSport:"全部运动",
-  vpCm:null, vpCmFold:new Set(),
+  vpCm:null, vpCmFold:new Set(), vpCmTab:"全部",
   cmMinOdds:{}, cmBets:[
     /* 演示：一笔未结算（CM001 卖出中）、一笔已结算（CM004 赛果 2:1，主胜命中） */
     {no:"CM2609221431001",time:"2026-09-22 14:31:08 (GMT+8)",cmId:"CM001",league:"自定义赛事",
@@ -4805,33 +4806,22 @@ function renderHistory(m){
   /* 自定义区间优先，其次预置项；买单按投注时间归集 */
   const inRange=b=>inActive(b.time.slice(0,10),"hist",S.histRange);
   cmSyncBets();
-  /* 买单列表不与官方注单统一展示：官方注单是固定赔率、字段为「投注金额 / 最高可赢」；
-     自定义赛事是做市成交、额外有「获得份额」，两者各按自己的口径展示，不合并成同一种卡片 */
-  let cmList=S.cmBets.filter(b=>settled===(b.status!=="未结算")).filter(inRange);
-  let list=S.bets.filter(b=>settled===(b.status!=="未结算")).filter(inRange);
+  /* 自定义赛事注单与官方注单同一张表，只在联赛位置标成「自定义赛事」，并置于最前 */
+  let list=S.cmBets.map(cmAsBet).concat(S.bets)
+    .filter(b=>settled===(b.status!=="未结算")).filter(inRange);
   if(S.histFocus){
     list=list.filter(b=>b.no===S.histFocus);
-    cmList=cmList.filter(b=>b.no===S.histFocus);
     const fb=el("div","focus-bar");
     fb.innerHTML=`<span>仅显示单张注单 <b class="num">${esc(S.histFocus)}</b></span><button class="fb-x">✕ 显示全部</button>`;
     $(".fb-x",fb).onclick=()=>{S.histFocus=null;render()};
     box.appendChild(fb);
   }
-  if(!list.length&&!cmList.length){
+  if(!list.length){
     box.appendChild(emptyBox("暂无数据"));
     m.appendChild(box);
     return;
   }
-  /* 自定义赛事注单单独成表，置于官方注单之上 */
-  if(cmList.length)box.appendChild(cmBuyTable(cmList,settled));
-  if(!list.length){
-    box.appendChild(el("div","bt-sum",
-      `<span>总单数 <b>${cmList.length}</b></span><span>总投注额 <b class="num">${money(cmList.reduce((a,b)=>a+b.stake,0))} CNY</b></span>`));
-    m.appendChild(box);
-    return;
-  }
   const wrap=el("div");wrap.style.cssText="overflow-x:auto";
-  box.appendChild(el("div","bt-grph","官方注单"));
   const t=el("table","res betlist");
   const cols=["编号","投注详情","投注类型","选项","投注额",
     settled?"返还金额":"最高可赢", settled?"结算状态":"投注状态"];
@@ -4851,7 +4841,7 @@ function renderHistory(m){
     </tr>`).join("")}</tbody>`;
   wrap.appendChild(t);box.appendChild(wrap);
   const sum=el("div","bt-sum",
-    `<span>总单数 <b>${list.length+cmList.length}</b></span><span>总投注额 <b class="num">${money(list.concat(cmList).reduce((a,b)=>a+b.stake,0))} CNY</b></span>`);
+    `<span>总单数 <b>${list.length}</b></span><span>总投注额 <b class="num">${money(list.reduce((a,b)=>a+b.stake,0))} CNY</b></span>`);
   box.appendChild(sum);
   m.appendChild(box);
   t.querySelectorAll(".copy").forEach(c=>c.onclick=()=>toast("单号已复制"));
@@ -5717,8 +5707,18 @@ function cmVideoCard(c){
   tabs.appendChild(el("button","on","投注"));
   card.appendChild(tabs);
 
-  /* 下方只展示各玩法及其投注项 */
-  e.mks.forEach(mk=>{
+  /* 投注下方的玩法选项卡：全部 / 各玩法，切换后只展示该玩法的投注项 */
+  const names=cmTabList(e);
+  if(S.vpCmTab!=="全部"&&!names.includes(S.vpCmTab))S.vpCmTab="全部";
+  const mt=el("div","mtabs cmvp-tabs");
+  const msc=el("div","sc");
+  ["全部",...names].forEach(t=>{
+    const x=el("button","mt"+(S.vpCmTab===t?" on":""),t);
+    x.onclick=()=>{S.vpCmTab=t;render()};msc.appendChild(x);
+  });
+  mt.appendChild(msc);card.appendChild(mt);
+
+  e.mks.filter(mk=>S.vpCmTab==="全部"||cmTabName(mk)===S.vpCmTab).forEach(mk=>{
     const blk=el("div","vmk");
     const key="vp:"+mk.key, folded=S.vpCmFold.has(key);
     const h=el("div","vmk-h",`<span class="nm">${esc(mk.name)}</span><span class="sp"></span>`);
@@ -5792,13 +5792,15 @@ function renderCmDetail(m){
 
   const tabs=el("div","mtabs");
   const sc=el("div","sc");
-  ["全部",...e.mks.map(x=>x.name)].forEach(t=>{
+  const names=cmTabList(e);
+  if(S.cmTab!=="全部"&&!names.includes(S.cmTab))S.cmTab="全部";
+  ["全部",...names].forEach(t=>{
     const x=el("button","mt"+(S.cmTab===t?" on":""),t);
     x.onclick=()=>{S.cmTab=t;render()};sc.appendChild(x);
   });
   tabs.appendChild(sc);card.appendChild(tabs);
 
-  const list=e.mks.filter(mk=>S.cmTab==="全部"||mk.name===S.cmTab);
+  const list=e.mks.filter(mk=>S.cmTab==="全部"||cmTabName(mk)===S.cmTab);
   const box=el("div");
   list.forEach(mk=>{
     const blk=el("div","mk2");
@@ -6141,7 +6143,8 @@ function cmRenderNew(){
   if(cmNew.tab!=="全部"&&!plays.some(([k,nm])=>nm===cmNew.tab))cmNew.tab="全部";
   const tabs=$("#cm-plays-tabs",body);
   [["","全部"],...plays].forEach(([k,nm])=>{
-    const on=k?!!(cmNew.mk[k]||CM_MUST.includes(k)):false;
+    /* 必开三类不带 ✓，✓ 只用来标记可选玩法里已开启的 */
+    const on=!!(k&&!CM_MUST.includes(k)&&cmNew.mk[k]);
     const t=el("button","mt"+(cmNew.tab===nm?" on":""),esc(nm)+(on?" ✓":""));
     t.onclick=()=>{cmNew.tab=nm;cmRenderNew()};
     tabs.appendChild(t);
@@ -6377,7 +6380,9 @@ function renderCmOwn(m){
   const cells=[["总押金","¥"+money(c.dep+(c.topup||0))],["已收单","¥"+money(e.cash)],
                ["子单数",`<a class="cm-sublink" id="allsubs">${c.subs.length} 笔</a>`]];
   if(c.state==="settled"&&sum)
-    cells.push(["本场净盈亏",(sum.net>=0?"+":"−")+"¥"+money(Math.abs(sum.net))]);
+    /* 三态配色：盈利绿、亏损红、不输不赢黑 */
+    cells.push(["本场净盈亏",`<span class="${sum.net>0?"g":sum.net<0?"r":""}">`
+      +(sum.net>0?"+":sum.net<0?"−":"")+"¥"+money(Math.abs(sum.net))+"</span>"]);
   cells.forEach(([a,v])=>kpi.appendChild(el("div","kpi-i",`<span>${a}</span><b>${v}</b>`)));
   m.appendChild(kpi);
   const al=$("#allsubs",kpi);
@@ -6483,6 +6488,15 @@ function renderCmOwn(m){
   if(ops.children.length)m.appendChild(ops);
 }
 const cssId=k=>String(k).replace(/[^a-zA-Z0-9_-]/g,"_");
+/* 玩法选项卡名：同一玩法的多条盘口线合并为一项（全场 大/小 1.5 / 2.5 / 3.5 → 全场 大/小） */
+function cmTabName(mk){
+  const k=mk.key;
+  if(k.startsWith("ou"))return "全场 大/小";
+  if(k.startsWith("ah"))return "全场 让球";
+  if(k.startsWith("eh"))return "欧洲让球";
+  return mk.name;
+}
+const cmTabList=e=>{const out=[];e.mks.forEach(mk=>{const n=cmTabName(mk);if(!out.includes(n))out.push(n)});return out};
 /* 玩法大类：多条盘口线的玩法合并为一项，选项卡只展示大类名称 */
 function cmCat(mk){
   const k=mk.key;
@@ -7034,9 +7048,9 @@ const CM_SPEC={
 
  history:[
   {t:"买单列表",d:[
-   "买单列表不与官方注单统一展示：官方注单是固定赔率、字段为「投注金额 / 最高可赢」；自定义赛事是做市成交、额外有「获得份额」，两者各按自己的口径展示，不合并成同一张表。",
-   "自定义赛事注单单独成表并置于官方注单之上，表头为：编号 / 投注详情 / 投注赔率 / 投注金额 / 获得份额 / 可赢金额（已结算为输赢金额）/ 投注状态。",
-   "未结算状态与官方注单一致，展示「已确认 / 确认中」，不展示「自定义」标签 —— 盘口类型在「足球 | 自定义赛事」一行已标明。",
+   "PC 差异：自定义赛事注单与官方注单合并在同一张注单表里，不拆成两张表 —— PC 的注单表是宽表、字段位本来就够用，拆表反而割裂。H5 因为是卡片流才要求拆开。",
+   "自定义赛事注单置顶，联赛位置标成「自定义赛事」，盘口类型标「欧洲盘」；做市成交的「获得份额」落在结算说明行里。",
+   "未结算状态与官方注单一致，展示「已确认 / 确认中」，不展示「自定义」标签 —— 盘口类型在联赛位置已标明。",
    "已结算展示输赢标签、输赢金额与比分，格式与官方注单一致。",
    "未结算与已结算的赛事信息行均为「足球 | 自定义赛事 · 赛事名称」。"]}],
 
