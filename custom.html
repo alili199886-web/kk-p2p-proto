@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>自定义赛事坐庄 · 交互原型 v1.1</title>
+<title>自定义赛事坐庄 · 交互原型 v1.2</title>
 <style>
 *{margin:0;padding:0;box-sizing:border-box;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;-webkit-tap-highlight-color:transparent}
 body{background:#e8eaed;display:flex;justify-content:center;align-items:flex-start;min-height:100vh;padding:20px;gap:20px;flex-wrap:wrap}
@@ -494,6 +494,13 @@ input:focus{border-color:#FF8C00}
   <h3>赛事列表</h3>
   <p class="sub"><b>自定义赛事已独立立项</b>，不再嵌入金刚体育。产品内只有玩家自建的足球比赛：庄家填两队名与两队均进球数，系统按 Poisson 比分模型生成全套盘口并按比分统一做市，赔率没有外部来源。</p>
 
+  <h4>业务范围（硬约束）</h4>
+  <ul>
+    <li><b>只做足球</b>：不支持篮球、网球等其他球类，产品内不提供球类切换。</li>
+    <li><b>只做赛前盘（早盘与今日盘），不做滚球</b>：比赛一旦开始就不再接受投注，开赛前 5 分钟系统自动封盘。原因是滚球需要实时比分流来重算概率分布，本产品没有外部数据源，开赛后模型无法更新。</li>
+    <li><b>只有未开赛的比赛能开盘坐庄</b>：开盘弹窗提交时校验三条——开赛时间须晚于当前时间（已开赛的比赛不能开盘）、开盘时间须早于开赛时间、两者至少间隔 5 分钟（否则玩家来不及投注）。任一不满足即拦截并提示具体原因。</li>
+  </ul>
+
   <h4>页面结构</h4>
   <ul>
     <li><b>顶栏</b>：产品名「自定义赛事」+ 余额。没有球类图标、没有滚球/今日/早盘/冠军/串关等盘口页签——这些都是 IM 数据源的概念，独立后不适用。</li>
@@ -727,6 +734,7 @@ input:focus{border-color:#FF8C00}
 
   <h4>我要开盘（入口在本页最上方）</h4>
   <ul>
+    <li><b>只能开未开赛的比赛</b>：提交时校验开赛时间晚于当前时间、开盘时间早于开赛时间、两者至少间隔 5 分钟；任一不满足即拦截并提示。本产品只做足球的赛前盘（早盘与今日盘），不做滚球。</li>
     <li><b>赛事信息</b>：赛事名称、主客队名与队徽、<b>开赛时间与开盘时间</b>（并排，均必填）、赛事直播地址（选填）。开盘时间字段名后带 ⓘ，说明开盘时间、封盘时间（固定开赛前 5 分钟）与列表展示窗口（开赛后 90 分钟）。</li>
     <li><b>队徽支持上传图片</b>：点队徽方块弹出选择面板，上方为上传区（支持 PNG / JPG，建议正方形，不超过 2MB），下方保留内置图标供快速选择。已上传图片时可「移除图片，改用图标」。上传后在表单与赛事列表、详情中按图片展示。</li>
     <li><b>赔率生成方式</b>：开关「按均进球数自动生成赔率」，ⓘ 紧跟开关名。
@@ -2926,6 +2934,16 @@ function cmUploadLogo(field,input){
 }
 function cmNewFocus(k){setTimeout(()=>{const i=$('cmn-'+k);if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length)}},0)}
 /* 点提交:校验不过则标红全部问题字段并滚到第一个,通过才真正提交 */
+/* MM-DD HH:mm → 以年初为基准的分钟数,仅用于原型内比较先后 */
+function cmParseMD(s){
+  const m=/^(\d{1,2})-(\d{1,2})\s+(\d{1,2}):(\d{2})$/.exec((s||'').trim());
+  if(!m)return null;
+  return ((+m[1])*31+(+m[2]))*1440+(+m[3])*60+(+m[4]);
+}
+function cmNowMD(){
+  const d=new Date();
+  return ((d.getMonth()+1)*31+d.getDate())*1440+d.getHours()*60+d.getMinutes();
+}
 function cmTrySubmit(){
   cmSubmitTried=true; cmRenderNew();
   setTimeout(()=>{
@@ -2939,6 +2957,14 @@ function cmTrySubmit(){
       &&mn>=1.01&&mn<=50&&mx>mn&&mx<=999&&W>=0&&W<=2000
       &&Object.values(cmNew.mk).some(v=>v);
     if(!ok)return;
+    /* 只做赛前盘:开赛时间须晚于此刻,开盘时间须早于开赛时间 */
+    const tM=cmParseMD(cmNew.time), oM=cmParseMD(cmNew.openAt), nowM=cmNowMD();
+    if(tM!==null&&nowM!==null&&tM<=nowM)
+      return toast('开赛时间须晚于当前时间，已开赛的比赛不能开盘');
+    if(tM!==null&&oM!==null&&oM>=tM)
+      return toast('开盘时间须早于开赛时间');
+    if(tM!==null&&oM!==null&&tM-oM<5)
+      return toast('开盘时间距开赛不足 5 分钟，玩家来不及投注');
     /* 手动定价模式:提交前做第一层静态校验 */
     if(!cmNew.auto){
       const groups=[];
