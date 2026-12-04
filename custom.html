@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>自定义赛事坐庄 · 交互原型 v1.5</title>
+<title>自定义赛事坐庄 · 交互原型 v1.6</title>
 <style>
 *{margin:0;padding:0;box-sizing:border-box;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;-webkit-tap-highlight-color:transparent}
 body{background:#e8eaed;display:flex;justify-content:center;align-items:flex-start;min-height:100vh;padding:20px;gap:20px;flex-wrap:wrap}
@@ -428,21 +428,6 @@ input:focus{border-color:#FF8C00}
       我的</div>
   </div>
   </div>
-<div id="guide">
-  <div id="g-hole"></div>
-  <div id="g-ring"></div>
-  <svg id="g-arrow" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none" viewBox="0 0 400 880" preserveAspectRatio="none">
-    <path id="g-path" fill="none" stroke="#fff" stroke-width="1.6" stroke-dasharray="0"/>
-    <polygon id="g-head" fill="#fff"/>
-  </svg>
-  <div class="g-tip" id="g-tip"></div>
-  <div class="g-bar">
-    <span class="g-step" id="g-step">1/4</span>
-    <span class="grow"></span>
-    <span class="g-skip" onclick="guideEnd()">跳过</span>
-    <button class="g-next" id="g-next" onclick="guideNext()">下一步</button>
-  </div>
-</div>
 <div class="toast" id="toast"></div>
 
 </div>
@@ -633,8 +618,9 @@ input:focus{border-color:#FF8C00}
   <ul>
     <li><b>顶栏</b>：标题「我的坐庄」+ 右上角<b>「＋ 开盘」</b>快捷入口（与「我的」页的「我要开盘」指向同一个弹窗）。</li>
     <li><b>只展示本人创建的盘</b>，不会出现他人的盘。</li>
-    <li><b>顶部四列汇总</b>：总卖出 / 进行中 / 已消费 / 总结算盈亏。</li>
-    <li><b>状态筛选为七项</b>：全部 / 卖出中 / 已售罄 / 已封盘 / 待审核 / 已结算 / 已撤销。待审核涵盖开盘待审、赛果待审、赛果被驳回；<b>开盘被驳回归入已撤销</b>。</li>
+    <li><b>不设顶部汇总，也不设状态筛选</b>——进来直接是盘列表，全部状态混排。庄家的整体盈亏看「我的 → 汇总报表」，不在本页重复。</li>
+    <li><b>默认排序：按开赛时间倒序</b>（最近要踢的在最上），本期不提供其他排序方式。</li>
+    <li><b>状态共六种</b>：卖出中 / 已售罄 / 已封盘 / 待审核 / 已结算 / 已撤销。待审核涵盖开盘待审、赛果待审、赛果被驳回；<b>开盘被驳回归入已撤销</b>，不进待审核。</li>
   </ul>
 
   <h4>盘卡片</h4>
@@ -654,8 +640,8 @@ input:focus{border-color:#FF8C00}
 
   <h4>页面结构</h4>
   <ul>
-    <li><b>顶栏</b>：返回（回我的卖出）、标题「开盘详情」、右侧<b>「操盘日志」</b>入口（不带条数）。盘状态不放顶栏。</li>
-    <li><b>赛事信息卡</b>：主客队 +<b>盘状态标签（在队名右侧）</b>、<b>赛事名称</b>与开赛时间、开盘时间与封盘规则、两队均进球数、<b>「本场全部注单」入口</b>。被驳回时在队名下方展示红色驳回区块（只给标题与原因正文，不展示驳回人与时间）。
+    <li><b>顶栏</b>：返回（回「坐庄」页）、标题「开盘详情」、右侧<b>「操盘日志」</b>入口（不带条数）。盘状态不放顶栏。</li>
+    <li><b>赛事信息卡</b>：主客队 +<b>盘状态标签（在队名右侧）</b>、<b>赛事名称</b>与开赛时间、开盘时间与封盘规则、两队均进球数。<b>不单独设「本场全部注单」入口行</b>，该入口做在汇总区的子单数超链接上。被驳回时在队名下方展示红色驳回区块（只给标题与原因正文，不展示驳回人与时间）。
       <br>· <b>开盘时未开启「按均进球数自动生成赔率」的盘，详情页不展示均进球数</b>——手动定价的盘没有这个参数，展示出来会误导。
       <br>· <b>均进球数仅在卖出中与已售罄可编辑</b>，其余状态只读展示数值。改动后<b>重算未成交部分的赔率</b>，已成交子单按原成交赔率结算、不受影响。
       <br>· 「本场全部注单」点击进二级弹窗，<b>不设标题与说明文案</b>，直接列出投注项、成交赔率、会员名、下注时间、下注金额；每页 20 条，<b>下拉到底自动加载下一页</b>，区域约占屏高 62%。
@@ -4316,6 +4302,12 @@ function openSheet(mid){
   setupItems=imMap(mid).map(t=>({...t,on:false,pt:0.01,dep:''}));
   renderSetup();show('ov-open');
 }
+
+/* ╔══════════════════════════════════════════════════════════════╗
+   ║ 【死代码·不属于球友盘】以下为金刚体育嵌入版遗留的「私盘开盘弹窗」逻辑。 ║
+   ║ 独立产品的界面上已无任何入口，底部导航为 赛事/买单/坐庄/赛果/我的。        ║
+   ║ 保留仅因与在用代码共享若干工具函数，开发时请整体忽略，不要按此实现。      ║
+   ╚══════════════════════════════════════════════════════════════╝ */
 function renderSetup(){
   let h='',lastG='';
   setupItems.forEach((it,i)=>{
@@ -4927,6 +4919,8 @@ function renderOrders(){
     const arr=CM.filter(c=>c.mine).filter(c=>cmStFilter==='all'
       ||(cmStFilter==='pending'?PEND.includes(c.state)
         :(cmStFilter==='closed'?(c.state==='closed'||c.state==='openRej'):cmStFilter===c.state)));
+    /* 默认排序:按开赛时间倒序(最近要踢的在最上),本期不提供其他排序方式 */
+    arr.sort((a,b)=>(cmParseMD(b.time)||0)-(cmParseMD(a.time)||0));
     $('orders-list').innerHTML=arr.length?arr.map(c=>{
       const st=CM_ST[c.state], e=c.eng;
       const sold=e.cash||0, pct=c.dep?Math.min(100,sold/c.dep*100):0;
@@ -4961,6 +4955,12 @@ function renderOrders(){
     }).join(''):'<div class="muted" style="text-align:center;padding:40px">暂无私盘</div>';
 }
 
+
+/* ╔══════════════════════════════════════════════════════════════╗
+   ║ 【死代码·不属于球友盘】以下为金刚体育嵌入版遗留的「投注项卖出详情」逻辑。 ║
+   ║ 独立产品的界面上已无任何入口，底部导航为 赛事/买单/坐庄/赛果/我的。        ║
+   ║ 保留仅因与在用代码共享若干工具函数，开发时请整体忽略，不要按此实现。      ║
+   ╚══════════════════════════════════════════════════════════════╝ */
 /* ═════════ 庄家卖出详情 ═════════ */
 let sdIdx=-1;
 function openSellDetail(idx){sdIdx=idx;renderSellDetail();go('pg-selldetail')}
@@ -5093,6 +5093,12 @@ function doStopSell(){
 }
 
 /* ═════════ 盘详情 & 控盘 ═════════ */
+
+/* ╔══════════════════════════════════════════════════════════════╗
+   ║ 【死代码·不属于球友盘】以下为金刚体育嵌入版遗留的「私盘盘口详情与控盘」逻辑。 ║
+   ║ 独立产品的界面上已无任何入口，底部导航为 赛事/买单/坐庄/赛果/我的。        ║
+   ║ 保留仅因与在用代码共享若干工具函数，开发时请整体忽略，不要按此实现。      ║
+   ╚══════════════════════════════════════════════════════════════╝ */
 function openDetail(id){subOpen={};cur=markets.find(m=>m.id===id);renderDetail();go('pg-detail')}
 /* 子单展开状态:key = 盘ID#投注项下标 */
 let subOpen={};
@@ -5364,6 +5370,12 @@ function shareSheet(i){
     </div>
     <button class="btn btn-g" style="width:100%;margin-top:8px" onclick="closeCfm()">取消</button>`);
 }
+
+/* ╔══════════════════════════════════════════════════════════════╗
+   ║ 【死代码·不属于球友盘】以下为金刚体育嵌入版遗留的「投注项卖单分享」逻辑。 ║
+   ║ 独立产品的界面上已无任何入口，底部导航为 赛事/买单/坐庄/赛果/我的。        ║
+   ║ 保留仅因与在用代码共享若干工具函数，开发时请整体忽略，不要按此实现。      ║
+   ╚══════════════════════════════════════════════════════════════╝ */
 function shareLegacy(idx){
   /* 投注项卖单分享:与自定义赛事分享统一版式,仅「分享到金刚」 */
   const l=legacySells[idx]; if(!l)return toast('该挂单已不存在');
@@ -5552,6 +5564,12 @@ function shareLand(){
   slipIdx=0;renderSlip();show('ov-slip');updBadge();
   setTimeout(()=>toast('已定位该 P2P 挂单,请输入投注金额'),300);
 }
+
+/* ╔══════════════════════════════════════════════════════════════╗
+   ║ 【死代码·不属于球友盘】以下为金刚体育嵌入版遗留的「私盘补充额度与停止收单」逻辑。 ║
+   ║ 独立产品的界面上已无任何入口，底部导航为 赛事/买单/坐庄/赛果/我的。        ║
+   ║ 保留仅因与在用代码共享若干工具函数，开发时请整体忽略，不要按此实现。      ║
+   ╚══════════════════════════════════════════════════════════════╝ */
 function topupSheet(){
   const mo=maxOdds(cur.items.filter(i=>i.status==='on').map(i=>i.odds));
   cfm(`<h3 style="font-size:15px;text-align:center;margin-bottom:12px">补充额度</h3>
@@ -5602,71 +5620,6 @@ champInit();
 renderHomeTop();
 go('pg-home');renderHome();updBadge();syncBal();
 
-/* ═════════ 新手引导(首次进入展示) ═════════
-   原型用内存标记演示;线上应持久化到会员档案或本地存储,老用户不再展示 */
-let guideSeen=false,guideIdx=0;
-const GUIDE=[
-  {sel:()=>$('cell-m2_hh'),
-   title:'看懂赔率格',
-   text:'这里显示的是该投注项当前最高的 P2P 赔率。右上角有红点，说明有会员挂出了比官方更优的赔率，点击即可选中投注。'},
-  {sel:()=>$('fp-p2p'),
-   title:'快速筛选 P2P',
-   text:'点「P2P」只看有会员挂单的比赛，没有挂单的联赛会整组隐藏，方便你直接找到有更优赔率的场次。'},
-  {sel:()=>{const rs=[...document.querySelectorAll('#home-list .row')].filter(e=>e.querySelector('.allmk'));
-            return rs.sort((a,b)=>a.getBoundingClientRect().height-b.getBoundingClientRect().height)[0]},
-   title:'进入更多盘口',
-   text:'「全部」查看该场比赛的全部玩法；旁边的「P2P + 数字」表示这场有几个投注项已有会员挂单，点击同样进入盘口页。'},
-  {sel:()=>document.querySelector('.bnav'),
-   title:'买单与卖单',
-   text:'「买单」查看你已投注的注单与结算结果；「卖单」管理你挂出的 P2P 挂单，可补充押金、停止收单或分享给好友。'}
-];
-function guideStart(){
-  if(guideSeen)return;
-  guideIdx=0;go('pg-home');renderHome();
-  $('guide').classList.add('show');guideRender();
-}
-function guideNext(){
-  if(guideIdx>=GUIDE.length-1)return guideEnd();
-  guideIdx++;guideRender();
-}
-function guideEnd(){guideSeen=true;$('guide').classList.remove('show')}
-function guideRender(){
-  const g=GUIDE[guideIdx],el=g.sel();
-  if(!el)return guideNext();
-  el.scrollIntoView({block:'center'});
-  setTimeout(()=>{
-    const ph=document.querySelector('.phone').getBoundingClientRect();
-    const r=el.getBoundingClientRect();
-    const x=r.left-ph.left,y=r.top-ph.top,w=r.width,h=r.height;
-    const hole=$('g-hole');
-    hole.style.cssText=`position:absolute;left:${x-4}px;top:${y-4}px;width:${w+8}px;height:${h+8}px;border-radius:10px;box-shadow:0 0 0 9999px rgba(0,0,0,.74);border:2px solid #FF8C00`;
-    const ring=$('g-ring');
-    ring.style.cssText=`position:absolute;left:${x-11}px;top:${y-11}px;width:${w+22}px;height:${h+22}px;border:2px dashed rgba(255,255,255,.5);border-radius:14px`;
-    /* 气泡:目标上方空间够则放上方,否则下方 */
-    const tip=$('g-tip');
-    tip.innerHTML=`<div style="font-weight:700;margin-bottom:4px"><span class="g-num">${guideIdx+1}</span>${g.title}</div><div style="color:rgba(255,255,255,.9)">${g.text}</div>`;
-    const above=y>230;
-    const tw=250;
-    let tx=Math.max(14,Math.min(x+w/2-tw/2,ph.width-tw-14));
-    tip.style.left=tx+'px';tip.style.width=tw+'px';
-    tip.style.top='';tip.style.bottom='';
-    if(above)tip.style.top=(y-16-108)+'px';
-    else tip.style.top=(y+h+22)+'px';
-    /* 曲线箭头:气泡指向目标 */
-    setTimeout(()=>{
-      const tr=tip.getBoundingClientRect();
-      const sx=tx+tw/2, sy=above?(tr.top-ph.top+tr.height+2):(tr.top-ph.top-2);
-      const ex=x+w/2, ey=above?(y-8):(y+h+8);
-      const cx=sx+(ex-sx)*0.2, cy=(sy+ey)/2;
-      $('g-path').setAttribute('d',`M${sx},${sy} Q${cx},${cy} ${ex},${ey}`);
-      const dir=above?1:-1;
-      $('g-head').setAttribute('points',`${ex},${ey+dir*6} ${ex-5},${ey-dir*3} ${ex+5},${ey-dir*3}`);
-    },30);
-    $('g-step').textContent=(guideIdx+1)+'/'+GUIDE.length;
-    $('g-next').textContent=guideIdx>=GUIDE.length-1?'知道了':'下一步';
-  },260);
-}
-/* 新手引导默认不自动弹出;如需查看,走「我的 → 重看新手引导」 */
 
 /* 买单列表预置:自定义赛事各一条未结算与已结算(置于 buyOrders 声明之后) */
   (function(){
