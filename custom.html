@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>自定义赛事坐庄 · 交互原型 v1.4</title>
+<title>自定义赛事坐庄 · 交互原型 v1.5</title>
 <style>
 *{margin:0;padding:0;box-sizing:border-box;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;-webkit-tap-highlight-color:transparent}
 body{background:#e8eaed;display:flex;justify-content:center;align-items:flex-start;min-height:100vh;padding:20px;gap:20px;flex-wrap:wrap}
@@ -588,7 +588,7 @@ input:focus{border-color:#FF8C00}
     <li><b>所见赔率 &gt; 本笔实际赔率</b>恒成立。所见赔率是下单前该项的当前赔率（边际价）；本笔实际赔率是这笔钱买到的平均赔率，投注额越大越低。两者必须同口径（同样计入溢价与抽水），否则小额投注会算出「本笔高于所见」的矛盾结果。</li>
     <li><b>单笔上限直接作为输入框的限额提示</b>（「限额 2.00-X」），不单独列字段。超额按上限试算，不直接拒绝。</li>
     <li>自定义赛事<b>不参与串关</b>。</li>
-    <li><b>赢时可得不在购物车展示</b>，在投注成功后的注单确认弹窗中以「可赢金额」呈现；<b>注单确认弹窗不展示「获得份额」</b>。注单确认与买单列表都展示<b>赛事名称</b>（买单为「自定义赛事 · 赛事名称」）。</li>
+    <li><b>下单面板的投注按钮内展示「最高可赢」</b>（按钮第二行小字），与官方盘口一致；投注成功后的注单确认弹窗再以「可赢金额」完整呈现。<b>注单确认弹窗不展示「获得份额」</b>。注单确认与买单列表都展示<b>赛事名称</b>（买单为「自定义赛事 · 赛事名称」）。</li>
     <li><b>成交后赔率与本笔实际赔率取同一数值</b>——玩家关心的是这笔按什么价成交，不需要再给一个推动后的理论价。</li>
     <li>赔率旁的差值<b>以数值呈现</b>（如「(低 0.15)」），不用百分比。</li>
     <li><b>玩家侧「最低接受赔率」本期去掉</b>，购物车不再提供该输入框，相关文案一并移除。</li>
@@ -679,10 +679,9 @@ input:focus{border-color:#FF8C00}
       <br>· <b>投注项卡片与赛事卡片站卖家（庄家）立场</b>：标签由<b>该投注项下全部子单的盈亏之和取反</b>得出——子单赢多少，庄家就输多少。盈亏为负显示<b>输</b>（红），否则显示<b>赢</b>（绿）。没有子单的投注项无论是否命中赛果都显示<b>赢</b>（庄家没在这项上赔钱）。
       <br>· <b>子单列表站买家（玩家）立场</b>，卡片内展开的子单与子单弹窗口径一致：该笔命中 → 玩家<b>赢</b>（绿），金额为兑付额 − 投注额；未命中 → 玩家<b>输</b>（红），金额为投注额。
       <br>· 同一场里两处标签会相反，这是对的——庄家与玩家本就是对手盘。</li>
-    <li><b>赔率对比行</b>：当前赔率（绿色大字）、开盘赔率、<b>偏离百分比</b>（涨绿跌红）。调水要判断的是当前价位相对开盘偏了多少，直接给出幅度比让庄家自己换算更可用。</li>
     <li>已收、命中需赔、本笔上限；额度触顶时提示「该项额度已触顶，暂停买入」。</li>
     <li><b>子单数据默认收起</b>，点击标题行展开；每笔展示买家、金额、份额、成交赔率、成交时间；已结算时右侧展示该笔的输赢金额，已强制下架时展示退回金额。</li>
-    <li><b>赔率行即操作区，与封盘同一行</b>：「当前赔率」字段名 + 一体化的「－ 数值 ＋」控件 + 开盘赔率 + 封盘按钮。数值可直接输入目标赔率（回车或失焦生效），也可用 －/＋ 按 0.01 步进。<b>开盘赔率后不展示偏离百分比</b>。<b>不提供投注项级分享与移除</b>，分享只在赛事层面提供。</li>
+    <li><b>赔率行即操作区，与封盘同一行</b>：「当前赔率」字段名 + 一体化的「－ 数值 ＋」控件 + 开盘赔率 + 封盘按钮。数值可直接输入目标赔率（回车或失焦生效），也可用 －/＋ 按 0.01 步进。<b>开盘赔率后不展示偏离百分比</b>——当前赔率相对开盘<b>涨了标绿、跌了标红</b>即可。<b>不提供投注项级分享与移除</b>，分享只在赛事层面提供。</li>
     <li><b>调水仅在卖出中与已售罄可用</b>，其余状态赔率只读、不展示封盘按钮；界面与函数两层都做了拦截。</li>
     <li><b>同玩法其他投注项会跟着反向变动，这是正确行为</b>：做市下同一玩法各项价格之和恒为 1+溢价，只改一项会破坏该恒等式、产生套利空间。跨玩法同理——调高「主胜」会让波胆里所有主队赢的比分赔率一起降，因为它们命中同一批比分状态。测试时不要当作 bug。</li>
   </ul>
@@ -715,14 +714,15 @@ input:focus{border-color:#FF8C00}
     <li><b>立即封盘</b>：<b>以玩法为单位</b>。做市定价下同一玩法内各投注项共享同一条价格曲线，单独封掉其中一项会破坏跨玩法同价、产生套利空间，因此封盘必须整个玩法一起封。</li>
     <li><b>分享</b>：分享该玩法及其投注项赔率到金刚，接收方进入本场赛事详情并定位到该玩法。</li>
     <li><b>移除</b>：仅该玩法无任何成交时可移除。移除会改变比分状态的合并方式，其余玩法赔率随之重算；已成交份额按原成交赔率结算不受影响。</li>
-    <li><b>补充额度</b>：追加押金后本场最大亏损上限提高，<b>盘口流动性同步加深</b>（同样金额对赔率的推动变小），<b>当前赔率保持不变</b>；已售罄的盘补充后自动恢复为卖出中。</li>
-    <li><b>停止收单</b>：整盘封盘，二次确认后不可撤销；已持有份额的玩家不可卖出，等待录入赛果。</li>
+    <li><b>补充押金</b>：追加押金后本场最大亏损上限提高，<b>盘口流动性同步加深</b>（同样金额对赔率的推动变小），<b>当前赔率保持不变</b>；已售罄的盘补充后自动恢复为卖出中。</li>
+    <li><b>赛事下架</b>：庄家主动停止本场收单。二次确认后<b>不可撤销</b>，全部盘口停止接新注，状态转为<b>已封盘</b>；<b>已成交子单照常等待赛果结算</b>，未消费押金结算后退回；已持有份额的玩家不可卖出。
+      <br>· <b>与运营「强制下架」是两个不同操作，不可共用同一个接口</b>：庄家的赛事下架只停止收单，交易仍然有效、走正常结算；运营的强制下架是撤销全部成交、投注金额原路退回、押金全额解冻、本场不计盈亏，状态转为<b>已撤销</b>。两者结果完全不同，需要各自的接口。</li>
     <li><b>录入赛果</b>：庄家填入常规时间比分并提交，盘转为待审核，由运营核对后结算。</li>
   </ul>
 
   <h4>底部操作区（按状态）</h4>
   <ul>
-    <li><b>卖出中 / 已售罄</b>：补充额度 / 停止收单。</li>
+    <li><b>卖出中 / 已售罄</b>：<b>补充押金 / 赛事下架</b>。</li>
     <li><b>已封盘</b>：录入赛果。</li>
     <li><b>待审核</b>：展示等待审核提示，无操作按钮。</li>
     <li><b>已结算 / 已撤销</b>：整条隐藏，返回走左上角返回按钮。</li>
@@ -763,13 +763,19 @@ input:focus{border-color:#FF8C00}
       <br>· 全场大/小：0.5 ~ 7.5 共 8 档。
       <br>· 欧洲让球：1 ~ 5 的整数。
       <br>· 全场波胆：<b>互斥单选</b>，2 球 ~ 7 球共 6 档，决定逐项列出到几球（标签不带「0~」前缀）。
-      <br>· 主客队进球数：<b>可多选</b>，0 球 ~ 7 球共 8 档，最后一档自动变成「N+ 球」。
+      <br>· 主客队进球数：<b>按 .5 线开大小盘</b>（与后端一致），可多选 0.5 ~ 6.5，默认 0.5 / 1.5 / 2.5。每条线生成「大 X.5 / 小 X.5」两个投注项，互斥穷尽、不会走盘。<b>不用整数档位</b>——「某队进 N 球及以上」等价于「大 N−0.5」，原来的「2+ 球」就是「大 1.5」。
       <br>· <b>每类至少保留一项</b>，最后一项不可取消，如需关闭该玩法请用玩法开关。
       <br>· 盘口线上方<b>不再展示灰色的玩法名</b>（如「全场 让球 主 +3.5」）。
       <br>· 盘口线配置<b>与均进球数开关无关</b>：它决定「开哪些投注项」，赔率怎么生成是另一回事，自动模式下照常为新增的线生成赔率。</li>
     <li><b>押金与收单放在顶部设置区</b>，紧接在最低赔率 / 最高赔率 / 抽水那一行<b>下方</b>，与它们同一张卡，不被玩法配置隔开：押金金额（≥100）、单笔最多收（默认 2000），两个字段名后各带 ⓘ 说明——押金是本场最大亏损上限且决定盘口深度、单笔最多收防止一笔大单打穿某个方向。</li>
     <li>必填校验<b>按字段就地提示</b>：刚打开不标红；字段被编辑过或点过提交后，不合法字段边框变红、下方给一行红色说明。</li>
     <li><b>「提交申请」按钮固定在弹窗底部</b>，不随内容滚动，表单再长也始终可见。按钮上方一行说明：提交后需运营审核，通过才上架；<b>押金在提交时冻结</b>，未通过则退回。</li>
+  </ul>
+
+  <h4>设置项</h4>
+  <ul>
+    <li>本期只保留<b>主题风格</b>（日间 / 夜间）与<b>赔率偏好</b>（自动接受任何赔率开关）两项。</li>
+    <li><b>盘口设置（港 / 欧）与排序规则本期不做</b>，从设计稿中去掉：接口不支持，且独立产品内赔率统一按欧洲盘展示、列表固定按开赛时间正序，两项都没有可切换的对象。后续若接口支持再评估是否补回。</li>
   </ul>
 
   <h4>汇总报表</h4>
@@ -1154,17 +1160,17 @@ const EG = (function(){
       {key:'eh'+L+'_H',name:'主胜',hit:(i,j)=>(i-j)-L>0},
       {key:'eh'+L+'_D',name:'平局',hit:(i,j)=>(i-j)-L===0},
       {key:'eh'+L+'_A',name:'客胜',hit:(i,j)=>(i-j)-L<0}]}));
-    /* 主客队进球数:档位由庄家配置(tgSet),最后一档为「N+ 球」 */
+    /* 主客队进球数:按 .5 线开大小盘,与后端一致
+       每条线两个投注项(大/小),互斥穷尽、不会走盘;
+       「某队进 N 球及以上」等价于「大 N-0.5」,不用整数档位 */
     if(cfg.mk.tg) [['h','主队'],['a','客队']].forEach(([s,nm])=>{
-      const TG=(cfg.tgSet&&cfg.tgSet.length)?cfg.tgSet.slice().sort((a,b)=>a-b):[0,1,2];
-      const items=[], last=TG[TG.length-1];
-      TG.forEach(n=>{
-        if(n<last)items.push({key:'tg'+s+'_'+n,name:nm+' '+n+' 球',
-          hit:((side,v)=>(i,j)=>(side==='h'?i:j)===v)(s,n)});
+      const TG=(cfg.tgSet&&cfg.tgSet.length)?cfg.tgSet.slice().sort((a,b)=>a-b):[0.5,1.5,2.5];
+      TG.forEach(L=>{
+        out.push({key:'tg'+s+L,name:nm+'进球数 '+L,items:[
+          {key:'tg'+s+L+'_O',name:'大 '+L,hit:((side,v)=>(i,j)=>(side==='h'?i:j)>v)(s,L)},
+          {key:'tg'+s+L+'_U',name:'小 '+L,hit:((side,v)=>(i,j)=>(side==='h'?i:j)<v)(s,L)}
+        ]});
       });
-      items.push({key:'tg'+s+'_'+last,name:nm+' '+last+'+ 球',
-        hit:((side,v)=>(i,j)=>(side==='h'?i:j)>=v)(s,last)});
-      out.push({key:'tg'+s,name:nm+'进球数',items});
     });
     if(cfg.mk.cs){
       const n=cfg.csMax, items=[];
@@ -2388,11 +2394,13 @@ function manBuildItems(mk,cfg){
     push('eh'+L+'_H','主胜',(i,j)=>(i-j)-L>0); push('eh'+L+'_D','平局',(i,j)=>(i-j)-L===0);
     push('eh'+L+'_A','客胜',(i,j)=>(i-j)-L<0)});
   if(mk.tg){
-    const TG=(cfg.tgSet&&cfg.tgSet.length)?cfg.tgSet.slice().sort((a,b)=>a-b):[0,1,2];
-    const last=TG[TG.length-1];
+    /* 主客队进球数:.5 线大小盘,每条线两个投注项 */
+    const TG=(cfg.tgSet&&cfg.tgSet.length)?cfg.tgSet.slice().sort((a,b)=>a-b):[0.5,1.5,2.5];
     [['h',0],['a',1]].forEach(([s,idx])=>{
-      TG.forEach(n=>{ if(n<last)push('tg'+s+'_'+n,n+' 球',((v,x)=>(i,j)=>(x===0?i:j)===v)(n,idx)) });
-      push('tg'+s+'_'+last,last+'+ 球',((v,x)=>(i,j)=>(x===0?i:j)>=v)(last,idx));
+      TG.forEach(L=>{
+        push('tg'+s+L+'_O','大 '+L,((v,x)=>(i,j)=>(x===0?i:j)>v)(L,idx));
+        push('tg'+s+L+'_U','小 '+L,((v,x)=>(i,j)=>(x===0?i:j)<v)(L,idx));
+      });
     });
   }
   if(mk.cs){
@@ -2522,7 +2530,7 @@ function cmCreateSheet(){
   cmTouched={}; cmSubmitTried=false; cmNewTab='all';
   cmNew={title:'',home:'',away:'',time:'12-29 20:00',openAt:'12-28 12:00',lH:'1.55',lA:'1.05',dep:'3000',
     hLogo:'⚽',aLogo:'⚽',live:'',
-    maxStake:'2000',W:'0',minOdds:'1.05',maxOdds:'99',vig:3,csMax:6,csOpts:[3,4,6],tgSet:[0,1,2],auto:true,
+    maxStake:'2000',W:'0',minOdds:'1.05',maxOdds:'99',vig:3,csMax:6,csOpts:[3,4,6],tgSet:[0.5,1.5,2.5],auto:true,
     /* 三个玩法必开,不可关闭 */
     mk:{wdl:true,ah:true,ou:true,btts:false,cs:false,eh:false,tg:false,dc:false},
     ouLines:[1.5,2.5,3.5],ahLines:[0.5],ehLines:[1],
@@ -2628,11 +2636,11 @@ function cmRenderNew(){
           onclick="cmToggleCs(${v})">${v} 球</span>`).join('')}</div>`;
     }
     if(k==='tg'){
-      /* 主客队进球数:0~7 枚举,可多选 */
+      /* 主客队进球数:.5 线,可多选;每条线开大/小两个投注项 */
       const sel=(cmNew.tgSet||[]);
       return `<div class="row" style="gap:5px;flex-wrap:wrap;margin-top:6px">
-        ${[0,1,2,3,4,5,6,7].map(v=>`<span class="fpill ${sel.includes(v)?'on':''}" style="font-size:11px;padding:4px 11px"
-          onclick="cmToggleTg(${v})">${v} 球</span>`).join('')}</div>`;
+        ${[0.5,1.5,2.5,3.5,4.5,5.5,6.5].map(v=>`<span class="fpill ${sel.includes(v)?'on':''}" style="font-size:11px;padding:4px 11px"
+          onclick="cmToggleTg(${v})">${v}</span>`).join('')}</div>`;
     }
     return '';
   };
@@ -2760,7 +2768,7 @@ function cmAddCs(){
 }
 /* 主客队进球数:可多选的进球档位,决定逐项列出哪几档 */
 function cmToggleTg(v){
-  const a=cmNew.tgSet||(cmNew.tgSet=[0,1,2]);
+  const a=cmNew.tgSet||(cmNew.tgSet=[0.5,1.5,2.5]);
   const i=a.indexOf(v);
   if(i>=0){ if(a.length<=1)return toast('至少保留一个进球数，如需关闭请关闭该玩法'); a.splice(i,1) }
   else a.push(v);
@@ -4892,24 +4900,8 @@ function renderMe(){
         <span class="radio ${theme==='night'?'on':''}" onclick="theme='night';renderMe();toast('夜间模式(示意)')"><i></i></span>
         <span style="font-size:14px;color:${theme==='night'?'#222':'#9aa0a6'}">夜间</span></div>
     </div>
-    <div class="grp">
-      <div class="gl">盘口设置</div>
-      <div class="gr">
-        <span class="radio ${oddsType==='hk'?'on':''}" onclick="oddsType='hk';renderMe()"><i></i></span>
-        <span style="font-size:14px;color:${oddsType==='hk'?'#222':'#9aa0a6'}">香港盘</span>
-        <span style="width:22px"></span>
-        <span class="radio ${oddsType==='eu'?'on':''}" onclick="oddsType='eu';renderMe()"><i></i></span>
-        <span style="font-size:14px;color:${oddsType==='eu'?'#222':'#9aa0a6'}">欧洲盘</span></div>
-    </div>
-    <div class="grp">
-      <div class="gl">排序规则</div>
-      <div class="gr">
-        <span class="radio ${sortRule==='league'?'on':''}" onclick="sortRule='league';renderMe()"><i></i></span>
-        <span style="font-size:14px;color:${sortRule==='league'?'#222':'#9aa0a6'}">联赛</span>
-        <span style="width:22px"></span>
-        <span class="radio ${sortRule==='time'?'on':''}" onclick="sortRule='time';renderMe()"><i></i></span>
-        <span style="font-size:14px;color:${sortRule==='time'?'#222':'#9aa0a6'}">时间</span></div>
-    </div>
+    
+    
     <div class="grp">
       <div class="gl">赔率偏好</div>
       <div class="gr">
