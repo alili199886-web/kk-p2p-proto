@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>金刚体育 PC · 自定义赛事坐庄（独立版）</title>
+<title>自定义赛事坐庄 · PC 交互原型 v1.1（独立产品）</title>
 <style>
 :root{
   --grad:linear-gradient(180deg,#FFC838 0%,#FF6D24 100%);
@@ -125,6 +125,20 @@ input{font:inherit}
 .chip.on{background:var(--grad-h);color:#fff;font-weight:500}
 .chip .n{opacity:.75;font-size:11px}
 .chips .spacer{margin-left:auto}
+.chip-n{font-style:normal;font-size:11px;opacity:.7;margin-left:3px}
+.cm-switch{background:none;border:0;font:inherit;color:inherit;cursor:pointer;display:flex;align-items:center;gap:4px}
+.cm-switch .caret{font-size:11px;color:var(--ink-mute)}
+.cm-sw{display:flex;flex-direction:column;gap:6px;max-height:50vh;overflow:auto}
+.cm-sw-i{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--line);
+  border-radius:8px;background:var(--surface);cursor:pointer;text-align:left}
+.cm-sw-i:hover{border-color:var(--accent)}
+.cm-sw-i.on{border-color:var(--accent);background:rgba(255,140,0,.06)}
+.cm-sw-s{color:var(--accent);font-size:13px;flex:none}
+.cm-sw-t{flex:1;display:flex;flex-direction:column;gap:2px;min-width:0}
+.cm-sw-t b{font-size:13px;color:var(--ink-strong)}
+.cm-sw-t i{font-style:normal;font-size:11px;color:var(--ink-mute)}
+.cm-sw-st{font-size:11px;flex:none}
+.cm-sw-ck{color:var(--accent);font-size:13px;width:14px;flex:none}
 
 /* ---------- group / card ---------- */
 .grp{background:var(--surface);border-radius:8px;height:40px;display:flex;align-items:center;padding:0 14px;box-shadow:var(--shadow)}
@@ -1793,17 +1807,14 @@ const EG = (function(){
       {key:"eh"+L+"_H",name:"主胜",hit:(i,j)=>(i-j)-L>0},
       {key:"eh"+L+"_D",name:"平局",hit:(i,j)=>(i-j)-L===0},
       {key:"eh"+L+"_A",name:"客胜",hit:(i,j)=>(i-j)-L<0}]}));
-    /* 主客队进球数：档位由庄家配置（tgSet），最后一档为「N+ 球」 */
+    /* 主客队进球数：按 .5 线开大小盘，每条线生成「大 X.5 / 小 X.5」两项，互斥穷尽不走盘 */
     if(cfg.mk.tg) [["h","主队"],["a","客队"]].forEach(([s,nm])=>{
-      const TG=(cfg.tgSet&&cfg.tgSet.length)?cfg.tgSet.slice().sort((a,b)=>a-b):[0,1,2];
-      const items=[], last=TG[TG.length-1];
-      TG.forEach(n=>{
-        if(n<last)items.push({key:"tg"+s+"_"+n,name:nm+" "+n+" 球",
-          hit:((side,v)=>(i,j)=>(side==="h"?i:j)===v)(s,n)});
+      const TG=(cfg.tgSet&&cfg.tgSet.length)?cfg.tgSet.slice().sort((a,b)=>a-b):[0.5,1.5,2.5];
+      TG.forEach(L=>{
+        out.push({key:"tg"+s+L,name:nm+"进球数 "+L,items:[
+          {key:"tg"+s+L+"_O",name:"大 "+L,hit:((side,v)=>(i,j)=>(side==="h"?i:j)>v)(s,L)},
+          {key:"tg"+s+L+"_U",name:"小 "+L,hit:((side,v)=>(i,j)=>(side==="h"?i:j)<v)(s,L)}]});
       });
-      items.push({key:"tg"+s+"_"+last,name:nm+" "+last+"+ 球",
-        hit:((side,v)=>(i,j)=>(side==="h"?i:j)>=v)(s,last)});
-      out.push({key:"tg"+s,name:nm+"进球数",items});
     });
     if(cfg.mk.cs){
       const n=cfg.csMax, items=[];
@@ -1854,7 +1865,7 @@ const EG = (function(){
     return mk?mk.items.length:2;
   }
   const rawOdds=(m,cfg,it)=>(1-cfg.W/10000)/itemPrice(m,cfg,it);
-  const showOdds=(m,cfg,it)=>Math.min(rawOdds(m,cfg,it), cfg.maxOdds||999);
+  const showOdds=(m,cfg,it)=>Math.min(Math.max(rawOdds(m,cfg,it), cfg.minOdds||1.01), cfg.maxOdds||999);
   function priceCap(cfg){return cfg.minOdds>0?(1-cfg.W/10000)/cfg.minOdds:1}
   /* 买入：投入 stake（含抽水），进入做市的净额 = stake×(1−W/10000） */
   function buy(m,cfg,it,stake){
@@ -1944,7 +1955,7 @@ const EG = (function(){
 const CM_CFG={lH:1.55,lA:1.05,maxGoals:10,deposit:3000,W:0,vig:0.03,vigMode:"prob",
   maxOdds:99,minOdds:1.05,maxStake:2000,maxSlip:0.05,coldPrice:0.20,coldMaxSlip:0.20,
   csMax:3,mk:{wdl:1,ou:1,btts:1,cs:1,ah:1,dc:0,eh:0,tg:0},
-  ouLines:[1.5,2.5,3.5],ahLines:[0.5],ehLines:[1],tgSet:[0,1,2,3]};
+  ouLines:[1.5,2.5,3.5],ahLines:[0.5],ehLines:[1],tgSet:[0.5,1.5,2.5]};
 /* 七类玩法：全场独赢 / 全场大小（可多线）/ 双方进球 / 全场波胆 / 全场让球（半球）/ 欧洲让球 / 主客队进球数 */
 /* 八类玩法，前三类必开 */
 const CM_PLAYS=[["wdl","全场独赢"],["ah","全场让球"],["ou","全场大/小"],["dc","双重机会"],
@@ -1968,7 +1979,7 @@ const CM_COMMISSION=0;
 let CM=[
   {id:"CM001",title:"周末友谊赛 第 3 轮",home:"蓝鸟青年队",away:"红狼联队",league:"自定义赛事",time:"09-24 20:00",created:"09-20 14:02",
    banker:BANKER_NICK,mine:true,state:"open",lH:1.55,lA:1.05,dep:3000,bucket:"today",
-   mk:{wdl:1,ah:1,ou:1,dc:1,btts:1,cs:1,eh:1,tg:1},tgSet:[0,1,2,3],
+   mk:{wdl:1,ah:1,ou:1,dc:1,btts:1,cs:1,eh:1,tg:1},tgSet:[0.5,1.5,2.5],
    hLogo:"🔵",aLogo:"🔴",live:"https://live.example.com/cm001"},
   {id:"CM002",title:"城市杯 小组赛",home:"东区制造厂",away:"西岸码头",league:"自定义赛事",time:"09-24 21:30",created:"09-20 15:10",
    banker:"老王盘",mine:false,state:"open",lH:1.20,lA:1.40,dep:2000,bucket:"today",
@@ -2023,7 +2034,7 @@ let CM=[
    mk:{wdl:1,ah:1,ou:1,dc:0,btts:1,cs:0,eh:1,tg:0},ouLines:[2.5],ahLines:[-0.5],ehLines:[1]},
   {id:"CM015",title:"雪原挑战赛 第 3 轮",home:"雪原飞鹰",away:"林海猛虎",league:"自定义赛事",time:"09-26 20:00",created:"09-24 09:00",
    banker:BANKER_NICK,mine:true,state:"open",lH:1.50,lA:1.50,dep:3500,bucket:"today",hLogo:"🦅",aLogo:"🐯",
-   mk:{wdl:1,ah:1,ou:1,dc:1,btts:1,cs:1,eh:0,tg:1},ouLines:[2.5,3.5],ahLines:[0.5],tgSet:[0,1,2,3]},
+   mk:{wdl:1,ah:1,ou:1,dc:1,btts:1,cs:1,eh:0,tg:1},ouLines:[2.5,3.5],ahLines:[0.5],tgSet:[0.5,1.5,2.5]},
   {id:"CM016",title:"海湾德比",home:"南湾水手",away:"北崖矿工",league:"自定义赛事",time:"09-27 19:45",created:"09-24 10:30",
    banker:"老王盘",mine:false,state:"open",lH:1.25,lA:1.20,dep:3000,bucket:"today",hLogo:"🔴",aLogo:"🟤",
    mk:{wdl:1,ah:1,ou:1,dc:1,btts:1,cs:0,eh:0,tg:0},ouLines:[2.5],ahLines:[0.5]}
@@ -2043,7 +2054,7 @@ const CM_SEED={CM001:[["wdl_H",260],["ou2.5_O",180],["cs_1_1",60],["btts_Y",120]
                CM012:[["wdl_D",120],["ou2.5_U",160]],
                CM013:[["wdl_H",340],["ou2.5_O",220],["cs_2_0",80],["btts_N",140]],
                CM014:[["wdl_A",180],["ou2.5_O",120]],
-               CM015:[["wdl_D",150],["ou3.5_U",200],["tgh_2",90]],
+               CM015:[["wdl_D",150],["ou3.5_U",200],["tgh1.5_O",90]],
                CM016:[["wdl_H",110]]};
 function cmCfg(c){
   return Object.assign({},CM_CFG,{lH:c.lH,lA:c.lA,deposit:c.dep+(c.topup||0),
@@ -2874,7 +2885,7 @@ const SPEC={
 
 /* ============ 状态 ============ */
 const S={
-  page:"sport", topnav:"体育赛事", period:"今日", sport:"足球",
+  page:"sport", topnav:"体育赛事", period:"今日", sport:"足球", cmHome:"全部",
   theme:"light", autoOdds:true, balanceHidden:false,
   oddsType:"香港盘", sortBy:"联赛", chip:"全部",
   detailPriv:null, omDetailOpened:null,
@@ -3009,7 +3020,6 @@ $("#setBtn").onclick=e=>{e.stopPropagation();const p=$("#setPop");p.innerHTML=p.
   const d=el("div","pop");
   d.innerHTML=`<h4>⚙️ 投注规则</h4>
     <div class="pop-row"><span>自动接收任何赔率</span><span class="sw ${S.autoOdds?"on":""}" id="swAuto"></span></div>
-    <div class="pop-row"><span style="color:var(--ink-mute)">自定义快捷投注金额</span><span>✎</span></div>
     <div class="pop-row"><span>🎨 主题</span><span class="themeseg">
       <button data-t="light" class="${S.theme==="light"?"on":""}">白天</button>
       <button data-t="dark" class="${S.theme==="dark"?"on":""}">黑夜</button></span></div>
@@ -3479,10 +3489,29 @@ function renderMain(){
     /* 独立版：赛事大厅只渲染自定义赛事分组，不铺 IM 联赛 */
     const early=S.period==="早盘";
     CURRENT=[];
-    /* 赛前盘不再分今日 / 早盘，一个列表铺完所有在架自定义赛事 */
-    m.appendChild(groupHead("自定义赛事 ("+cmListed(null).length+")","cm"));
-    if(!S.collapsed.has("G:cm"))m.appendChild(cmGroupCard(null));
-    m.appendChild(el("div","loaded","自定义赛事只做赛前盘，不分今日盘与早盘，按开赛时间正序铺完"));
+    /* 独立产品：不分组、不带标识，列表直接是赛事卡片；上方一排筛选胶囊各带条数 */
+    const all=cmListed(null);
+    const SEL={"全部":()=>true,
+      "可投注":c=>["open","soldout"].includes(c.state),
+      "已封盘":c=>c.state==="sealed",
+      "★ 收藏":c=>S.fav.has(c.id)};
+    const f=el("div","chips");
+    Object.keys(SEL).forEach(t=>{
+      const n=all.filter(SEL[t]).length;
+      const b=el("button","chip"+(S.cmHome===t?" on":""),`${t} <i class="chip-n">${n}</i>`);
+      b.onclick=()=>{S.cmHome=t;render()};
+      f.appendChild(b);
+    });
+    m.appendChild(f);
+    const list=all.filter(SEL[S.cmHome]||SEL["全部"]);
+    if(!list.length){
+      m.appendChild(emptyBox(S.cmHome==="★ 收藏"
+        ? "还没有收藏的赛事，点赛事左上角的 ☆ 收藏"
+        : "暂无进行中的赛事，点左侧导航「我要开盘」创建"));
+      return;
+    }
+    m.appendChild(cmListCard(list));
+    m.appendChild(el("div","loaded","只做足球赛前盘，按开赛时间正序；开赛后继续展示 90 分钟，之后从列表移除"));
     return;
   }
 }
@@ -4172,41 +4201,9 @@ const CUR_SYM={CNY:"¥",USD:"$",VND:"₫"};
 const SYS_LIMIT={min:2,max:10100};
 const SELL_STATUS_COLOR={卖出中:"var(--accent)",部分成交:"var(--accent)",已售罄:"#7b61ff",已结算:"var(--green)",已关闭:"var(--ink-mute)"};
 function sellBody(m){
-  /* 独立版：坐庄独立成页，不再出私盘页签 */
-  S.sellSeg="私盘";
-
-  /* 两行 chip 筛选，对两个页签同时生效 */
-  const f1=el("div","chips");
-  if(S.sellSeg==="私盘"){
-    /* 私盘的状态为七项，与盘状态一一对应 */
-    CM_STATES.forEach(t=>{
-      const c=el("button","chip"+(S.cmState===t?" on":""),t);
-      c.onclick=()=>{S.cmState=t;render()};f1.appendChild(c);
-    });
-  }else{
-    ["全部","卖出中","已售罄","已结算","已关闭"].forEach(t=>{
-      const c=el("button","chip"+(S.sellStatus===t?" on":""),t);
-      c.onclick=()=>{S.sellStatus=t;render()};f1.appendChild(c);
-    });
-  }
-  m.appendChild(f1);
-  const f2=el("div","chips");
-  ["全部","今天","昨天","近7天","近30天"].forEach(t=>{
-    const c=el("button","chip sm"+((!S.dr.sell&&S.sellTime===t)?" on":""),t);
-    c.onclick=()=>{S.sellTime=t;S.dr.sell=null;render()};f2.appendChild(c);
-  });
-  const dbx=dateRangeBox("sell");dbx.style.cssText="height:26px;padding:0 10px;font-size:12px;margin-left:4px";
-  f2.appendChild(dbx);
-  m.appendChild(f2);
-
-  /* 四列汇总 */
-  const st=el("div","kpi");
-  const S2=S.sellSeg==="私盘"?cmStats():sellStats();
-  [["总卖出",S2.total,""],["进行中",S2.running,""],["已消费","¥"+money(S2.used),""],
-   ["总结算盈亏",(S2.pnl>=0?"+¥":"−¥")+money(Math.abs(S2.pnl)),S2.pnl>0?"g":S2.pnl<0?"r":""]]
-   .forEach(([k,v,c])=>st.appendChild(el("div","kpi-i",`<span>${k}</span><b class="${c}">${v}</b>`)));
-  m.appendChild(st);
-
+  /* 独立产品：坐庄独立成页，不设顶部汇总、不设状态与时间筛选，进来直接是盘列表，
+     全部状态混排，默认按开赛时间倒序；整体盈亏看「汇总报表」，不在本页重复 */
+  S.sellSeg="私盘";S.cmState="全部";
   if(S.sellSeg==="私盘")return cmCards(m);
 
   const list=sellList();
@@ -4585,6 +4582,11 @@ function openAddDeposit(o){
 }
 
 /* ============ 汇总报表（PC 新增） ============ */
+/* 进行中（卖出中 / 已售罄 / 已封盘 / 待审核）的盘只进快照，不计盈亏 */
+function cmRun(){
+  const l=cmMine().filter(c=>["open","soldout","sealed","pending"].includes(c.state));
+  return {n:l.length,dep:l.reduce((a,c)=>a+c.dep+(c.topup||0),0)};
+}
 const RP_TODAY="2026-09-22", RP_WEEK_START="2026-09-21", RP_MONTH="2026-09";
 function reportDays(){
   const map=new Map();
@@ -4633,7 +4635,7 @@ function renderReport(m){
     <div class="ov-v num ${tot>=0?"g":"r"}">${sgn(tot)}</div>
     <div class="ov-sp"><span>买单盈亏 <b class="num ${buy>=0?"g":"r"}">${sgn(buy)}</b></span>
       <span>坐庄盈亏 <b class="num ${priv>=0?"g":"r"}">${sgn(priv)}</b></span></div>
-    <div class="ov-n">当前时点快照：待结算注单 <b>${S.cmBets.filter(b=>b.status!=="已结算").length}</b> 笔 · 进行中坐庄 <b>${cmMine().filter(c=>["open","soldout"].includes(c.state)).length}</b> 个（不随时间筛选变化）</div>`;
+    <div class="ov-n">当前时点快照：待结算注单 <b>${S.cmBets.filter(b=>b.status!=="已结算").length}</b> 笔 · 进行中坐庄 <b>${cmRun().n}</b> 场 冻结押金 <b>¥${money(cmRun().dep)}</b>（不随时间筛选变化）</div>`;
   m.appendChild(ov);
 
   const box=el("div","simple");
@@ -4708,34 +4710,31 @@ function reportExpand(d){
 }
 
 /* ============ 其他顶部页面 ============ */
-const RES_SPORTS=["全部运动","足球","篮球","网球","乒乓球","排球","羽毛球","冰球","斯诺克"];
+/* 赛果：独立产品只展示本产品已结算的赛事 —— 不设标题、不分组、无球类筛选，
+   顶部直接是日期选择行；每条给赛事名称、队徽队名与全场比分，不展示坐庄盈亏，不可点击进详情 */
 function renderResults(m){
-  /* 筛选区置顶；自定义赛事赛果放在筛选区下方，独立分组、可展开收起、不提供点击进详情，
-     且仅在「全部运动」或「足球」下展示 —— 自定义赛事只有足球 */
   const top=el("div","simple");
   const f=el("div","filters");
-  f.innerHTML=`<div class="fbox" style="width:220px">
-      <select id="resSport" style="border:0;background:none;color:inherit;font:inherit;outline:0;width:100%">
-        ${RES_SPORTS.map(s=>`<option${S.resSport===s?" selected":""}>${s}</option>`).join("")}
-      </select></div>
-    <div class="fbox grow">全部 <span style="margin-left:auto;color:var(--accent)">🔍</span></div>
-    <div class="fbox">📅 2026/09/12 － 2026/09/18</div>
+  f.innerHTML=`<div class="fbox">\u{1F4C5} 2026/09/12 － 2026/09/18</div>
     <button class="btn-q" style="margin-left:auto">查询</button>`;
-  $("#resSport",f).onchange=ev=>{S.resSport=ev.target.value;render();toast("赛果筛选："+S.resSport)};
   top.appendChild(f);
   m.appendChild(top);
 
-  if(["全部运动","足球"].includes(S.resSport))m.appendChild(cmResultsGroup());
-
+  const done=CM.filter(c=>c.state==="settled")
+    .sort((a,b)=>cmMin(b.time)-cmMin(a.time));
   const box=el("div","simple");
-  const wrap=el("div");wrap.style.cssText="overflow-x:auto";
+  if(!done.length){box.appendChild(emptyBox("该区间内暂无已结算的赛事"));m.appendChild(box);return}
   const t=el("table","res");
-  t.innerHTML=`<thead><tr><th style="text-align:left;padding-left:16px">TT Cup CHS</th><th></th><th>第1局</th><th>第2局</th><th>第3局</th><th>第4局</th><th>得分</th></tr></thead>
-   <tbody>${RESULTS.map(r=>`<tr>
-     <td class="l" style="padding-left:16px;white-space:nowrap">${r[0]}</td>
-     <td class="l">${esc(r[1])}<span class="vs">VS</span>${esc(r[2])}</td>
-     <td>${r[3]}</td><td>${r[4]}</td><td>${r[5]}</td><td>${r[6]}</td><td>${r[7]}</td></tr>`).join("")}</tbody>`;
-  wrap.appendChild(t);box.appendChild(wrap);m.appendChild(box);
+  t.innerHTML=`<thead><tr><th>时间</th><th class="l">赛事</th><th class="l">对阵</th><th>全场比分</th></tr></thead>`;
+  const tb=el("tbody");
+  done.forEach(c=>tb.appendChild(el("tr",null,
+    `<td class="num">${esc(c.time)}</td>
+     <td class="l">${esc(c.title||c.league)}</td>
+     <td class="l"><span class="av sm">${cmLg(c,"h")}</span>${esc(c.home)}
+       <span class="vs">VS</span><span class="av sm">${cmLg(c,"a")}</span>${esc(c.away)}</td>
+     <td><b>${c.score?c.score[0]+" : "+c.score[1]:"--"}</b></td>`)));
+  t.appendChild(tb);box.appendChild(t);m.appendChild(box);
+  m.appendChild(el("div","loaded","只展示本产品已结算的赛事，按开赛时间倒序；盈亏看汇总报表与开盘详情"));
 }
 function renderHistory(m){
   /* 独立版：历史注单只有买单，不再分买单 / 卖单两个页签；坐庄在左侧导航单独成页 */
@@ -5563,18 +5562,8 @@ function cmBetBtn(c,mk,it){
   };
   return b;
 }
-function cmGroupCard(period){
-  const list=cmListed(period);
+function cmListCard(list){
   const c0=el("div","card");
-  const open=!S.collapsed.has("自定义赛事");
-  const h=el("div","lg",`<span class="flag">🛠</span><span class="lg-name">自定义赛事</span><span class="p2p priv">坐庄</span>`);
-  const cv=el("span","chev",open?"︿":"﹀");h.appendChild(cv);
-  h.style.cursor="pointer";
-  h.onclick=()=>{open?S.collapsed.add("自定义赛事"):S.collapsed.delete("自定义赛事");render()};
-  c0.appendChild(h);
-  if(!open)return c0;
-  if(!list.length){c0.appendChild(el("div","mk2-empty",
-    `${period==="早盘"?"早盘":"今日盘"}暂无自定义赛事，点左侧导航「我要开盘」创建`));return c0}
   const tbl=el("div","tbl"), sc=el("div","scroller");
   const head=el("div","thead");head.innerHTML=`<div class="t-left"></div>`;
   const hc=el("div","t-cols");CM_COLS.forEach(n=>hc.appendChild(el("div","th",n)));
@@ -5630,6 +5619,26 @@ function cmGroupCard(period){
   });
   tbl.appendChild(sc);c0.appendChild(tbl);
   return c0;
+}
+/* 切换赛事：列出列表内全部赛事，含收藏星标、对阵、开赛时间与状态，当前场高亮打勾 */
+function cmSwitchPanel(cur){
+  const list=cmListed(null);
+  const html=list.map(c=>{
+    const on=c.id===cur.id, st=CM_ST[c.state];
+    return `<button class="cm-sw-i${on?" on":""}" data-id="${c.id}">
+      <span class="cm-sw-s">${S.fav.has(c.id)?"★":"☆"}</span>
+      <span class="cm-sw-t"><b>${esc(c.title||c.league)}</b>
+        <i>${esc(c.home)} vs ${esc(c.away)} · ${esc(c.time)}</i></span>
+      <span class="cm-sw-st" style="color:${st[1]}">${st[0]}</span>
+      <span class="cm-sw-ck">${on?"✓":""}</span></button>`;
+  }).join("");
+  const d=cmConfirm({title:"切换赛事",okText:"关闭",hideCancel:true,onOk:()=>{},
+    body:`<div class="cm-sw">${html}</div>`});
+  d.mo.querySelectorAll(".cm-sw-i").forEach(b=>b.onclick=()=>{
+    const id=b.dataset.id;
+    if(id!==cur.id){S.cmCur=id;S.cmTab="全部";S.cmLive=false}
+    d.close();render();
+  });
 }
 function cmOpen(id){S.cmFrom=S.page;S.page="cmdetail";S.cmCur=id;S.cmTab="全部";S.heroOpen=true;render()}
 
@@ -5743,9 +5752,10 @@ function renderCmDetail(m){
   const e=cmEng(c);
   const b=el("div","bar");
   b.innerHTML=`<button class="icon-btn" id="back">↩</button>
-    <div class="bar-title" style="margin:0 auto">${esc(c.home)} vs ${esc(c.away)}</div>
+    <button class="bar-title cm-switch" id="cmSw" style="margin:0 auto">${esc(c.title||c.league)} <span class="caret">▾</span></button>
     <div class="bar-right"></div>`;
   $("#back",b).onclick=()=>{S.cmLive=false;S.page=S.cmFrom||"sport";render()};
+  $("#cmSw",b).onclick=()=>cmSwitchPanel(c);
   m.appendChild(b);
 
   const card=el("div","card");
@@ -5915,7 +5925,7 @@ const CM_LINES={
   ou:[0.5,1.5,2.5,3.5,4.5,5.5,6.5,7.5],                 /* 0.5 ~ 7.5 共 8 档 */
   eh:[1,2,3,4,5],                                       /* 欧洲让球取 1~5 整数 */
   cs:[2,3,4,5,6,7],                                     /* 波胆：互斥单选，2 球 ~ 7 球 */
-  tg:[0,1,2,3,4,5,6,7]                                  /* 进球数：可多选，0 ~ 7 球，末档 N+ */
+  tg:[0.5,1.5,2.5,3.5,4.5,5.5,6.5]                      /* 进球数：按 .5 线开大小盘，可多选 */
 };
 const CM_LINE_LABEL=(k,L)=>k==="ah"?(L>0?"主 +"+L:"主 "+L)
   :k==="eh"?(L>0?"主 -"+L:"主 +"+Math.abs(L)):String(L);
@@ -5926,7 +5936,7 @@ function cmNewDefault(){
     hLogo:"🔵",aLogo:"🔴",hImg:"",aImg:"",
     lH:"1.55",lA:"1.05",auto:true,tab:"全部",
     mk:{wdl:1,ah:1,ou:1,dc:0,btts:0,cs:0,eh:0,tg:0},
-    ouLines:sug.ouSet.slice(),ahLines:[sug.ah],ehLines:[1],csMax:3,tgSet:[0,1,2],
+    ouLines:sug.ouSet.slice(),ahLines:[sug.ah],ehLines:[1],csMax:3,tgSet:[0.5,1.5,2.5],
     minOdds:"1.05",maxOdds:"99",w:"0",
     dep:"3000",maxStake:"2000",mOdds:{}};
 }
@@ -5952,6 +5962,13 @@ function cmBad(){
   if(!cmNew.away.trim())b.away="请填写客队名称";
   if(!cmNew.time.trim())b.time="请填写开赛时间";
   if(!cmNew.open.trim())b.open="请填写开盘时间";
+  /* 只能开未开赛的比赛：开赛晚于当前、开盘早于开赛、两者至少间隔 5 分钟 */
+  if(!b.time&&!b.open){
+    const tk=cmMin(cmNew.time), tp=cmMin(cmNew.open), now=cmMin(CM_NOW);
+    if(!(tk>now))b.time="该比赛已开赛，不能开盘；请填写晚于当前时间的开赛时间";
+    else if(!(tp<tk))b.open="开盘时间须早于开赛时间";
+    else if(tk-tp<5)b.open="开盘时间与开赛时间至少间隔 5 分钟，否则玩家来不及投注";
+  }
   if(cmNew.auto){
     if(!(lH>=0.1&&lH<=6))b.lH="均进球数需在 0.1 ~ 6 之间";
     if(!(lA>=0.1&&lA<=6))b.lA="均进球数需在 0.1 ~ 6 之间";
@@ -6130,7 +6147,7 @@ function cmRenderNew(){
         const ls=el("div","cm-lines");
         CM_LINES[k].forEach(L=>{
           const sel=k==="cs"?cmNew.csMax===L:cmNew[field].includes(L);
-          const btn=el("button","chip sm"+(sel?" on":""),CM_LINE_LABEL(k,L)+(k==="cs"||k==="tg"?" 球":""));
+          const btn=el("button","chip sm"+(sel?" on":""),CM_LINE_LABEL(k,L)+(k==="cs"?" 球":""));
           btn.onclick=()=>{
             if(k==="cs"){cmNew.csMax=L}
             else{
@@ -6455,6 +6472,8 @@ function cmTabName(mk){
   if(k.startsWith("ou"))return "全场 大/小";
   if(k.startsWith("ah"))return "全场 让球";
   if(k.startsWith("eh"))return "欧洲让球";
+  if(k.startsWith("tgh"))return "主队进球数";
+  if(k.startsWith("tga"))return "客队进球数";
   return mk.name;
 }
 const cmTabList=e=>{const out=[];e.mks.forEach(mk=>{const n=cmTabName(mk);if(!out.includes(n))out.push(n)});return out};
@@ -6776,16 +6795,13 @@ function cmScore(c){
 }
 
 /* ---- 我的卖单 · 私盘页签（自定义赛事） ---- */
+/* 不设筛选：全部状态混排，默认按开赛时间倒序（最近要踢的在最上） */
 function cmFiltered(){
-  return cmMine().filter(c=>{
-    if(S.cmState!=="全部"&&CM_ST[c.state][0]!==S.cmState)return false;
-    const b=inBucket(c.bucket,S.sellTime);
-    return b===null?inActive("2026-"+String(c.created||"").slice(0,5).replace(" ",""),"sell",S.sellTime):b;
-  });
+  return cmMine().slice().sort((a,b)=>cmMin(b.time)-cmMin(a.time));
 }
 function cmCards(m){
   const list=cmFiltered();
-  if(!list.length){m.appendChild(emptyBox("该筛选下暂无坐庄"));return}
+  if(!list.length){m.appendChild(emptyBox("还没有坐庄，点左侧导航「我要开盘」创建"));return}
   const box=el("div","simple");
   const t=el("table","res betlist selllist");
   t.innerHTML=`<thead><tr><th>盘号</th><th class="l">坐庄详情</th><th>押金</th>
@@ -6821,29 +6837,6 @@ function cmCards(m){
 }
 
 /* ---- 赛果页：自定义赛事独立分组置顶，不可点击进详情 ---- */
-function cmResultsGroup(){
-  const done=CM.filter(c=>c.state==="settled");
-  const wrap=el("div","card");
-  const open=!S.collapsed.has("R:cm");
-  const h=el("div","lg",`<span class="flag">🛠</span><span class="lg-name">自定义赛事</span><span class="p2p priv">坐庄</span><span class="chev">${open?"︿":"﹀"}</span>`);
-  h.style.cursor="pointer";
-  h.onclick=()=>{open?S.collapsed.add("R:cm"):S.collapsed.delete("R:cm");render()};
-  wrap.appendChild(h);
-  if(!open)return wrap;
-  if(!done.length){wrap.appendChild(el("div","mk2-empty","暂无已结算的自定义赛事"));return wrap}
-  const t=el("table","res");
-  /* 不展示庄家，改为在队名后给出赛事名称 */
-  t.innerHTML=`<thead><tr><th>时间</th><th class="l">赛事</th><th>比分</th></tr></thead>`;
-  const tb=el("tbody");
-  done.forEach(c=>tb.appendChild(el("tr",null,
-    `<td>${esc(c.time)}</td>
-     <td class="l">${esc(c.home)} <span class="vs">vs</span> ${esc(c.away)}
-       <span class="cm-resname">${esc(c.title||c.league)}</span></td>
-     <td><b>${c.score?c.score[0]+" : "+c.score[1]:"--"}</b></td>`)));
-  t.appendChild(tb);wrap.appendChild(t);
-  return wrap;
-}
-
 /* ---- 买单：做市注单并入官方注单表 ---- */
 /* 做市注单 → 注单表结构：最高可赢 = 获得份额 − 投注额（份额即命中时的兑付额） */
 function cmAsBet(b){
@@ -6919,37 +6912,38 @@ function cmReportBlock(ds){
 const CM_SPEC={
  live:[
   {t:"关于这一版",d:[
-   "这是 PC 端的独立版：只保留自定义赛事坐庄的全部流程，一期的滚球 / 热门赛事 / 冠军 / 我的关注、串关、投注项卖单及其详情、体育规则、新手引导、右侧 IM 直播区都已移除。",
-   "保留的页面：赛事大厅（自定义赛事分组）、赛事详情与投注、购物车、我要开盘、开盘详情、我的买单、我的坐庄、汇总报表、赛果。",
-   "需求口径对齐 H5 v26.0 与 PRD V3.3，与合并版（pc-custom.html）同源，只是去掉了一期外壳。",
-   "命名差异：独立版没有一期的「私盘坐庄」需要区分，界面上的「私盘」一律改称「坐庄」—— 左侧入口、赛事分组标识、坐庄列表表头与汇总报表的列名都已同步。业务口径与 H5 完全一致，只是叫法不同。"]},
-  {t:"本期做什么",d:[
-   "自定义赛事坐庄：脱离 IM 的自定义足球比赛，庄家填两队名与两队均进球数（该队在这场预计能进几个球），系统按 Poisson 比分模型生成全套盘口并按比分统一做市，赔率没有外部来源。",
-   "下期做「复制 IM 既有赛事坐庄」，同样叫私盘、归入同一入口（卖单 → 私盘），本期其数据整体隐藏。"]},
-  {t:"入口与分组",d:[
-   "自定义赛事没有 IM 母体，不挂在任何原比赛下方，在赛事列表顶部独立成「自定义赛事」分组，右侧带「坐庄」标识（H5 为「私盘」），可折叠。",
-   "常驻置顶：不做「只看」开关、不占筛选行。下方接 IM 赛事，想看 IM 赛事往下滑即可。",
-   "「我要开盘」入口在左侧导航「我的卖单」上方，不放在赛事列表的筛选行。",
-   "独立版只做赛前盘，不再分今日盘与早盘：赛前盘下一个列表铺完所有在架的自定义赛事，按开赛时间正序，不提供时间段胶囊。",
-   "只有足球有自定义赛事，切到其他球类不展示。"]},
+   "自定义赛事已独立立项，不再嵌入金刚体育。这是它的 PC 端：产品内只有玩家自建的足球比赛，庄家填两队名与两队均进球数，系统按 Poisson 比分模型生成全套盘口并按比分统一做市，赔率没有外部来源。",
+   "需求口径对齐线上 H5 独立版 custom.html v1.6 与《需求说明文档 V1.3》。一期的滚球 / 热门赛事 / 冠军 / 我的关注、串关、投注项卖单及其详情、体育规则、新手引导、右侧 IM 直播区都已移除。",
+   "命名：独立产品内不再有「私盘」这个词，一律称「坐庄」—— 左侧入口、列表、报表列名与说明文案都已统一。",
+   "PC 与 H5 的形态差异（业务口径完全一致，只是容器不同）：H5 的底部导航五项（赛事 / 买单 / 坐庄 / 赛果 / 我的）在 PC 上拆成顶栏三项（体育赛事 / 赛果比分 / 历史注单）+ 左侧导航五项（赛前盘 / 我要开盘 / 我的买单 / 我的坐庄 / 汇总报表）；H5 的「我的」页在 PC 上没有对应页面，其下的我要开盘、我的坐庄、汇总报表直接做成左侧导航项。",
+   "PC 差异：不做分享功能，全站不提供分享按钮，H5 的赛事级分享与分享卡片字段在 PC 不落地；购物车不提供清空与关闭按钮（PC 的购物车常驻右栏，没有 H5 那种需要关掉的浮层）。"]},
+  {t:"业务范围（硬约束）",d:[
+   "只做足球：不支持篮球、网球等其他球类，产品内不提供球类切换。",
+   "只做赛前盘，不做滚球：比赛一旦开始就不再接受投注，开赛前 5 分钟系统自动封盘。原因是滚球需要实时比分流来重算概率分布，本产品没有外部数据源，开赛后模型无法更新。",
+   "只有未开赛的比赛能开盘坐庄：开盘弹窗提交时校验三条 —— 开赛时间须晚于当前时间、开盘时间须早于开赛时间、两者至少间隔 5 分钟（否则玩家来不及投注）。任一不满足即拦截并提示具体原因。"]},
+  {t:"页面结构",d:[
+   "顶栏：产品名 + 余额。没有球类图标、没有滚球 / 今日 / 早盘 / 冠军 / 串关等盘口页签 —— 这些都是 IM 数据源的概念，独立后不适用。",
+   "筛选行：全部 / 可投注 / 已封盘 / ★ 收藏，各带条数。「可投注」涵盖卖出中与已售罄（已售罄仍可能因补充押金恢复收单）。",
+   "收藏：点赛事行左上角的 ☆ 即收藏，变为橙色 ★，筛选行的收藏计数同步 +1；再点取消。收藏仅影响筛选，不改变列表排序。收藏为空时给空态引导「点赛事左上角的 ☆ 收藏」。正式版收藏落到会员账号，跨设备同步。",
+   "列表：直接是赛事行，按开赛时间正序。不再分组、不再带「坐庄 / 私盘」标识 —— 整个产品就是它，无需再做区分。",
+   "空态：无赛事时提示「暂无进行中的赛事」，并引导到左侧导航「我要开盘」。"]},
   {t:"列表展示窗口与排序",d:[
    "只显示已到开盘时间的赛事。",
    "开赛后继续展示 90 分钟：此时赛事已封盘，玩家仍可在列表找到并进入详情，但不能投注；超过 90 分钟从列表移除，庄家仍可在「我的坐庄」里管理。",
    "按开赛时间正序排列。"]},
   {t:"行结构与赔率格",d:[
-   "比赛行三列固定，与官方盘一致：全场独赢 / 全场让球 / 全场大/小；完整玩法走队名下方的「全部 N ›」进详情。列表行不展示比赛状态。",
+   "比赛行三列固定：全场独赢 / 全场让球 / 全场大/小；完整玩法走队名下方的「全部 N ›」进详情。列表行不展示比赛状态。",
    "行首：收藏 ☆ 在赛事名称左侧，开赛时间在赛事名称下方。赛事名称为庄家开盘时填写的名称。",
-   "赔率格展示规则：整盘已售罄或单个投注项额度触顶显示「-」；已封盘及之后的状态（待审核 / 已结算 / 已撤销）显示锁图标；卖出中正常显示赔率。列表与详情一致，均置灰不可点击。",
-   "PC 差异：球类入口在左侧导航是竖排的图标 + 名称 + 数量，不做 H5 的「只留图标、数量移到盘口页签下方」改动 —— 竖排导航去掉名称会读不出是哪个球类。独立版只有足球一项，数量取当前盘口下的自定义赛事场次。"]},
+   "赔率格展示规则：整盘已售罄或单个投注项额度触顶显示「-」；已封盘及之后的状态（待审核 / 已结算 / 已撤销）显示锁图标；卖出中正常显示赔率。列表与详情一致，均置灰不可点击。"]},
   {t:"比赛状态（六个）",d:[
-   "卖出中：可买入。",
-   "已售罄：押金占用触顶、接不了新注，赔率格置灰；补充额度后自动恢复为卖出中。这是资金层面的被动状态。",
-   "已封盘：庄家或运营主动停止收单，不可恢复，与已售罄是两回事。",
-   "待审核：开盘待审、赛果待审、赛果被驳回三种内部情形统一对外显示为待审核；开盘被驳回是例外，直接转为已撤销。",
-   "已结算：审核通过，按赛果兑付，每份命中兑付 1 个结算单位。",
-   "已撤销：运营强制下架（全部成交撤销、投注金额原路退回、不计盈亏），或开盘审核未通过（押金退回、不能重新申请，需重新开盘）。"]},
+   "卖出中：正常收单。",
+   "已售罄：押金占用触顶、接不了新注，补充押金后自动恢复为卖出中。这是资金层面的被动状态。",
+   "已封盘：到达开赛前 5 分钟自动封盘，或庄家主动「赛事下架」。已成交子单照常等待赛果结算。",
+   "待审核：开盘待审、赛果待审、赛果被驳回三种情形对外统一显示为此状态。",
+   "已结算：按赛果兑付完成。",
+   "已撤销：运营强制下架（全部成交撤销、投注金额原路退回、不计盈亏），或开盘审核未通过（押金退回，庄家不能重新申请，需重新开盘）。"]},
   {t:"暂停与售罄",d:[
-   "赔率降到平台最低赔率（默认 1.05），或本笔可投额度低于 5 元时，该投注项暂停买入，格子置灰标「暂停」。",
+   "赔率降到平台最低赔率（默认 1.05），或本笔可投额度低于 5 元时，该投注项暂停买入，格子置灰。",
    "全部开放投注项都暂停时整盘转为已售罄；额度回升自动恢复，暂停只影响买入。",
    "已售罄是动态状态不是终态：押金占用取决于最坏比分下的赔付，玩家买入反方向投注项时最大亏损下降、押金被释放，整盘可自动回到卖出中，无需庄家补押金。售罄后仍需持续计算敞口，不能简单锁死。"]}],
 
@@ -6957,7 +6951,9 @@ const CM_SPEC={
   {t:"页面职责",d:[
    "纯投注页面：无论这场盘是谁开的，页面表现完全一致，不展示庄家风险区与控盘操作。庄家管理自己的盘走「我的坐庄 → 开盘详情」，两者是两个独立页面。",
    "横幅：球场背景、圆形队徽、队名、比赛状态与开赛时间；已结算 / 待审核时展示比分；配置了直播地址时展示「动画直播」，点击后在横幅内播放、可关闭；底部为赛事名称（不是庄家昵称）。",
+   "顶栏标题为该场赛事名称（不是写死的产品名），后缀 ▾ 表示可点。点击弹出切换赛事面板：列出当前列表内的全部赛事，每条含赛事名称、收藏星标、对阵、开赛时间与状态标签，当前场橙色高亮并打勾，点其他场直接跳转到那场详情。",
    "玩法 Tab：全部 / 各玩法分类，左侧带折叠箭头。赔率区按主客两列并排，列头为带橙色竖条的队名（大小球为「大球 / 小球」，双方进球为「是 / 否」）；波胆等多项玩法用三列网格。",
+   "玩法选项卡只展示大类名称，多条盘口线合并为一项：全场 大/小、全场 让球、欧洲让球、主队进球数、客队进球数各只占一个选项卡，不把每条线单独排进去。",
    "PC 差异：PC 不做分享功能，顶栏不放分享按钮，开盘详情与坐庄列表卡片也都不提供分享。H5 的分享规则（只分享到金刚、仅卖出中与已售罄展示、卡片展示单笔限额与当前赔率、不展示押金、弹窗标题「分享自定义赛事」）在 PC 不落地。"]},
   {t:"本期玩法（八类）",d:[
    "全场独赢、全场让球、全场大/小（可多线）、双重机会、双方进球、全场波胆、欧洲让球、主客队进球数。前三类开盘时必开。",
@@ -7024,12 +7020,15 @@ const CM_SPEC={
 
  sell:[
   {t:"我的坐庄",d:[
-   "H5 里这一页叫「我的卖出 · 私盘页签」，与投注项卖单并列；独立版不含一期的投注项卖单，这一页独立成「我的坐庄」，页面内的「私盘」一律改称「坐庄」，口径不变。",
+   "庄家管理自己开的全部赛事。独立产品里没有「投注项卖单」那条线，因此不设页签，进来就是盘列表。",
    "只展示本人创建的盘，不会出现他人的盘。",
-   "卡片字段：盘号、主客队、「自定义赛事 · 赛事名称」一行、开赛时间、押金、收单进度、状态标签；进度条右侧文案为「已收 X / 押金 Y」（不用「抵押」），不展示均进球数。已结算盘展示本场净盈亏（盈绿 / 亏红 / 不输不赢黑）。",
-   "状态筛选七项：全部 / 卖出中 / 已售罄 / 已封盘 / 待审核 / 已结算 / 已关闭。待审核涵盖开盘待审、赛果待审、赛果被驳回；开盘被驳回归入已关闭。",
-   "被驳回的盘状态标签仍为「待审核」，卡片内给一行红色提示说明是赛果被驳回还是开盘被驳回并引导进详情，原因正文不在列表展示。",
-   "点击卡片进入开盘详情（庄家管理页），与赛事大厅进入的赛事详情是两个不同页面。"]},
+   "不设顶部汇总，也不设状态与时间筛选 —— 进来直接是盘列表，全部状态混排。庄家的整体盈亏看「汇总报表」，不在本页重复。",
+   "默认排序：按开赛时间倒序（最近要踢的在最上），本期不提供其他排序方式。",
+   "字段：盘号、主客队、「自定义赛事 · 赛事名称」一行、开赛时间、押金、收单进度、状态标签；进度条右侧文案为「已收 X / 押金 Y」（不用「抵押」），不展示均进球数。已结算盘展示本场净盈亏（盈绿 / 亏红 / 不输不赢黑）。",
+   "状态共六种：卖出中 / 已售罄 / 已封盘 / 待审核 / 已结算 / 已撤销。待审核涵盖开盘待审、赛果待审、赛果被驳回；开盘被驳回归入已撤销，不进待审核。",
+   "待处理的盘在行内给一行提示：已封盘「比赛已结束，请录入赛果」、待审核「赛果已提交，等待运营审核」、赛果被驳回与开盘被驳回各给红色提示并引导进详情，原因正文不在列表展示。",
+   "点击进入开盘详情（庄家管理页），与赛事大厅进入的赛事详情是两个不同页面。",
+   "PC 差异：PC 用表格行承载 H5 的盘卡片，字段与口径一致；分享按钮因 PC 不做分享而不出现。"]},
   {t:"我要开盘 · 赛事信息",d:[
    "赛事名称、主客队名与队徽、开赛时间与开盘时间（并排，均必填）、赛事直播地址（选填）。",
    "开盘时间字段名后带 ⓘ，说明开盘时间、封盘时间（固定开赛前 5 分钟，庄家不可配置）与列表展示窗口（开赛后 90 分钟）。",
@@ -7061,7 +7060,8 @@ const CM_SPEC={
    "前三类必开：不给开关，原开关位置直接显示橙色「必开」二字。",
    "玩法区上方有玩法选项卡（tab 分页）：「全部 / 各玩法」，切换后只展示该玩法的配置块，已开启的玩法在选项卡上带 ✓。",
    "盘口线配置放在该玩法赔率格上方，枚举全列、点击选中或取消，不提供输入框与添加按钮；选项多时自动换行展示，不做横向滚动。",
-   "全场让球：主 +4.5 ~ 主 −4.5 共 10 档半球线（只用常用区间，不做到 ±9.5）；全场大/小：0.5 ~ 7.5 共 8 档；欧洲让球：1 ~ 5 的整数；全场波胆：互斥单选、2 球 ~ 7 球共 6 档，决定逐项列出到几球；主客队进球数：可多选、0 球 ~ 7 球共 8 档，最后一档自动变成「N+ 球」。",
+   "全场让球：主 +4.5 ~ 主 −4.5 共 10 档半球线（只用常用区间，不做到 ±9.5）；全场大/小：0.5 ~ 7.5 共 8 档；欧洲让球：1 ~ 5 的整数；全场波胆：互斥单选、2 球 ~ 7 球共 6 档，决定逐项列出到几球（标签不带「0~」前缀）。",
+   "主客队进球数按 .5 线开大小盘（与后端一致），可多选 0.5 ~ 6.5，默认 0.5 / 1.5 / 2.5。每条线生成「大 X.5 / 小 X.5」两个投注项，互斥穷尽、不会走盘。不用整数档位 ——「某队进 N 球及以上」等价于「大 N−0.5」，原来的「2+ 球」就是「大 1.5」。",
    "每类至少保留一项，最后一项不可取消，如需关闭该玩法请用玩法开关。盘口线上方不展示灰色的玩法名。",
    "盘口线配置与均进球数开关无关：它决定「开哪些投注项」，赔率怎么生成是另一回事，自动模式下照常为新增的线生成赔率。"]},
   {t:"开盘详情 · 页面结构",d:[
@@ -7136,16 +7136,20 @@ const CM_SPEC={
 
  me:[
   {t:"赛果页",d:[
-   "筛选区置顶：运动类型、关键字、日期区间与查询按钮在页面最上方。",
-   "自定义赛事赛果放在筛选区下方、IM 赛果之上，独立分组、可展开收起，与下方 IM 赛果版式一致；不提供点击进详情。",
-   "仅在运动类型选「全部运动」或「足球」时展示该分组 —— 自定义赛事只有足球，切到其他球类整组隐藏。"]},
+   "只展示本产品已结算的赛事。顶部不设标题，进来直接是日期选择行；不分组、无球类筛选 —— 独立产品只有足球，没有可筛的对象。",
+   "每条展示赛事名称、队徽队名与全场比分，不展示我的坐庄盈亏 —— 盈亏在汇总报表与开盘详情里看，赛果页只负责告诉玩家比分。",
+   "不提供点击进详情。按开赛时间倒序。"]},
+  {t:"设置项",d:[
+   "本期只保留主题风格（日间 / 夜间）与赔率偏好（自动接受任何赔率开关）两项。",
+   "盘口设置（港 / 欧）与排序规则本期不做：接口不支持，且独立产品内赔率统一按欧洲盘展示、列表固定按开赛时间正序，两项都没有可切换的对象。后续若接口支持再评估是否补回。"]},
   {t:"本期不做",d:[
    "撤销结算、平台抽水（两侧均为 0）、庄家侧赔率下限配置、玩家卖出份额、自定义赛事参与串关、移除盘口（永久不做）。",
+   "滚球、其他球类、盘口类型切换（港 / 欧）、排序规则切换：独立产品没有对应的数据源或可切换对象，一律不做。",
    "账变记录属后台展示范围；B 端的开盘审核、赛果审核、强制下架、平台参数配置、操作日志，均另行出需求与原型，不在本原型内。",
    "PC 差异：PC 不做分享功能，全站不提供分享按钮，H5 的赛事级分享与分享卡片字段在 PC 不落地。"]},
   {t:"参数默认值（上线前由运营给出正式取值）",d:[
    "押金下限 100；单笔最多收 2000；封盘时间 开赛前 5 分钟（写死）；玩家侧抽水 0；庄家侧抽水 0；溢价 3%；平台最低赔率 1.05；赔率封顶 99；滑点上限 5%（冷门项放宽至 20%）；冷门线 价格 20%；暂不可投阈值 单笔上限 < 5；调水单次上限 0.05；调水累计上限 0.30。",
-   "让球线范围 主 +4.5 ~ 主 −4.5（10 档半球线）；大小球线范围 0.5 ~ 7.5（8 档）；波胆球数 2 ~ 7 球（互斥单选，默认 6）；进球数档位 0 ~ 7 球（多选，默认 0 / 1 / 2）；手动定价静态校验 Σ(1÷赔率) ≥ 覆盖重数 ×1.02（双重机会 2.04）。"]},
+   "让球线范围 主 +4.5 ~ 主 −4.5（10 档半球线）；大小球线范围 0.5 ~ 7.5（8 档）；欧洲让球 1 ~ 5 整数；波胆球数 2 ~ 7 球（互斥单选，默认 6）；主客队进球数 0.5 ~ 6.5 共 7 条 .5 线（多选，默认 0.5 / 1.5 / 2.5）；手动定价静态校验 Σ(1÷赔率) ≥ 覆盖重数 ×1.02（双重机会 2.04）；手动定价押金下限 押金 ÷ 最高赔率 ≥ 2 元。"]},
   {t:"待确认（与后台 PRD 对齐，以本版为准）",d:[
    "庄家自投：后台 PRD 写「C 端已禁止庄家在自己的盘下注」，应改为允许自投、界面无提示，风控靠后台留痕与审核。",
    "自动封盘：后台 PRD 有 cm_auto_seal_default 与 cm_auto_seal_max 两项配置，应改为写死开赛前 5 分钟并删除这两项配置。",
@@ -7185,7 +7189,7 @@ function renderRight(){
     b.onclick=()=>{narrow?S.specNarrowOpen=true:S.specOpen=true;saveSpecPref();renderRight()};
     r.appendChild(b);return;
   }
-  const head=el("div","rp-head",`<b>需求说明</b><i class="rp-sub">自定义赛事坐庄（独立版）· 对齐 H5 v26.0 / PRD V3.3</i>`);
+  const head=el("div","rp-head",`<b>需求说明</b><i class="rp-sub">自定义赛事坐庄（独立版）· 对齐 H5 v1.6 / PRD V1.3</i>`);
   const f=el("button","rp-fold","›");f.title="收起";
   f.onclick=()=>{narrow?S.specNarrowOpen=false:S.specOpen=false;saveSpecPref();renderRight()};
   head.appendChild(f);r.appendChild(head);
