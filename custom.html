@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>自定义赛事坐庄 · 交互原型 v1.6</title>
+<title>自定义赛事坐庄 · 交互原型 v1.7</title>
 <style>
 *{margin:0;padding:0;box-sizing:border-box;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;-webkit-tap-highlight-color:transparent}
 body{background:#e8eaed;display:flex;justify-content:center;align-items:flex-start;min-height:100vh;padding:20px;gap:20px;flex-wrap:wrap}
@@ -676,8 +676,12 @@ input:focus{border-color:#FF8C00}
   <ul>
     <li><b>① 庄家开盘</b>：填赛事信息、玩法与盘口线、押金，提交后进入<b>待审核</b>，<b>押金在提交时即冻结</b>。审核通过则上架；<b>未通过则直接转为「已撤销」、押金退回</b>，驳回原因在盘详情的队名下方展示，<b>庄家不能重新申请，需重新开盘</b>。</li>
     <li><b>② 上架收单</b>：进入赛事列表，玩家可投注。盘状态在<b>卖出中</b>与<b>已售罄</b>之间自动切换（押金占用触顶即售罄，补充押金后恢复）。庄家可调水、补充押金、主动「赛事下架」。</li>
-    <li><b>③ 自动封盘</b>：到达<b>开赛前 5 分钟</b>（写死，庄家不可配置）系统自动封盘、停止收单，状态转为<b>已封盘</b>。庄家主动「赛事下架」也进入该状态。封盘后均进球数与赔率均不可再改。</li>
-    <li><b>④ 庄家录入赛果</b>：比赛结束后，庄家在开盘详情底部点「录入赛果」，填入常规时间 90 分钟（含补时）比分并提交，状态转为<b>待审核</b>。卖单列表该盘卡片上提示「比赛已结束，请录入赛果」。</li>
+    <li><b>③ 自动封盘</b>：到达<b>开赛前 5 分钟</b>（写死，庄家不可配置）系统自动封盘、停止收单，状态转为<b>已封盘</b>。庄家主动「赛事下架」也进入该状态。封盘后均进球数与赔率均不可再改。
+      <br>· <b>带锁展示</b>：封盘后赛事继续留在大厅、赔率格显示 🔒、可进详情但不能投注，<b>直到开赛后 90 分钟才从列表移除</b>。三种封盘方式<b>一视同仁</b>——系统自动封盘、庄家把全部玩法逐个封盘、庄家主动「赛事下架」，都是全部盘口停止收单，对玩家的可见性相同，不按来源分支。</li>
+    <li><b>④ 庄家录入赛果</b>：<b>开赛满 90 分钟后</b>才开放录入，庄家在开盘详情底部点「录入赛果」，填入常规时间 90 分钟（含补时）比分并提交，状态转为<b>待审核</b>。坐庄列表该盘卡片上提示「比赛已结束，请录入赛果」。
+      <br>· <b>开赛不足 90 分钟时不展示入口</b>：底部与卡片都改为「比赛进行中，开赛满 90 分钟后可录入赛果」，详情顶部提示同步改成「比赛进行中」。
+      <br>· <b>接口同样拦截</b>，不能只靠前端藏按钮——绕过界面直接调用时服务端按「开赛时间 + 90 分钟」校验并拒绝。
+      <br>· 90 分钟按<b>常规时间</b>算，中场休息与补时不另加。这个时点与大厅带锁展示的结束时点是<b>同一个</b>：赛事从列表移除的那一刻，庄家这边才开放录入，两段首尾相接、不重叠。</li>
     <li><b>⑤ 运营审核</b>：后台核对公开赛果，通过则正式结算；不通过时盘仍为<b>待审核</b>，底部按钮变为「重新录入赛果」，庄家按驳回说明改正后重新提交，重提后清除上一次的驳回信息。<b>审核通过前不发生任何资金兑付</b>。</li>
     <li><b>驳回原因的展示</b>：运营在后台驳回时填写原因，展示在<b>开盘详情的赛事信息卡内、队名下方</b>的红色区块里，只给标题（开盘审核未通过 / 赛果审核未通过）与原因正文，<b>不展示驳回人与驳回时间</b>。
       <br><b>卖单列表卡片</b>不加驳回标识，只在卡片内给一行红色提示，<b>不展示原因正文</b>——列表只负责让庄家知道哪条需要处理，具体原因进详情看。不依赖客服通道。赛果被驳回时状态标签为「待审核」、提示「赛果被驳回，请进入详情查看原因并重新录入」；<b>开盘被驳回时状态标签为「已撤销」</b>、提示「开盘未通过审核，本场已撤销，如需继续请重新开盘」。</li>
@@ -689,19 +693,23 @@ input:focus{border-color:#FF8C00}
   <h4>控盘操作</h4>
   <ul>
     <li><b>调水</b>：在庄单卡片的赔率行直接操作，不开弹窗。
-      <br>· 结构为「当前赔率 + 一体化的 － 数值 ＋ 控件 + 开盘赔率 + 封盘按钮」，同一行。数值框可<b>直接输入目标赔率</b>（回车或失焦生效），也可用 －/＋ 按 0.01 步进。
+      <br>· 结构为「当前赔率 + 开盘赔率 + 封盘按钮」同一行，下方单独一行放<b>四档比例按钮：-5% / -1% / +1% / +5%</b>，对应系数 0.95 / 0.99 / 1.01 / 1.05。<b>新赔率 = 当前赔率 × 系数</b>，结果四舍五入到两位小数。
+      <br>· <b>不提供自由输入，也没有 ±0.01 步进</b>。原来的「－ 数值 ＋」一体控件与调水弹窗都已去掉——自由输入既让庄家可以一步拉到任意价位，也让闸门校验的提示时机变得零碎。
       <br>· 展示开盘赔率作参考（自定义赛事没有官方盘可参照），<b>不展示偏离百分比</b>。
       <br>· 新赔率需落在该盘设定的最低赔率与最高赔率之间，越界时提示并不执行。
       <br>· <b>仅卖出中与已售罄可调水</b>，其余状态赔率只读、不展示封盘按钮。
       <br>· 做市定价下调水等效于庄家推动该投注项价格，<b>同玩法其他项赔率同步反向变动</b>；<b>已成交子单按原成交赔率结算，不受影响</b>。
-      <br>· <b>幅度闸门</b>：单次调水不超过 0.05，单个投注项累计调水（历次绝对值之和）不超过 0.30。弹窗实时显示「单次上限 0.05 · 本项累计剩余 X / 0.30」，超限时提示原因并禁用确认按钮。没有闸门时庄家可一次把赔率从 1.93 拉到 5.36，既不合理也容易被当成操纵。
-      <br>· <b>操盘日志</b>：入口在开盘详情顶栏右侧（不带条数）。记录<b>调水、封盘、补充押金、赛事下架</b>四类操作，各带类型色标。<b>每条都要留下数据</b>——调水记录玩法投注项与调整前后赔率、封盘记录玩法、补充押金记录追加金额、赛事下架记录操作本身，统一附当时的已收金额与子单笔数。每条两行：类型标签 + 对象 + 变动值，下一行时间 + 赔率变化或已收金额。不记录庄家名称与押金占用。
+      <br>· <b>幅度闸门：单个投注项累计偏离不超过 ±50%</b>，口径是<b>当前赔率相对开盘赔率</b>的变化率，即当前赔率 ÷ 开盘赔率必须落在 0.5 ~ 1.5 之间。不再有单次幅度上限——每一档本身就是 1% 或 5%，单次幅度由按钮固定。
+      <br>· 该上限<b>后台可配</b>，不写死在前端。比例按钮下方常驻一行「累计偏离 ±X% / 上限 ±50%」。某个方向已到闸门时，<b>该方向的两档按钮整档置灰</b>并不可点，点了也会被拦截并提示可调区间。
+      <br>· 举例：开盘赔率 @2.00，闸门区间为 @1.00 ~ @3.00。连续点 +5%，涨到 @2.94 时累计偏离 +47%，再点一次会超过 +50%，此时 +1% 与 +5% 两档置灰，-1% 与 -5% 仍可用。
+      <br>· <b>操盘日志</b>：入口在开盘详情顶栏右侧（不带条数）。记录<b>调水、封盘、补充押金、赛事下架</b>四类操作，各带类型色标。<b>每条都要留下数据</b>——调水记录玩法投注项、<b>所点的档位</b>、调整前后赔率与调整后的累计偏离、封盘记录玩法、补充押金记录追加金额、赛事下架记录操作本身，统一附当时的已收金额与子单笔数。每条两行：类型标签 + 对象 + 变动值，下一行时间 + 赔率变化或已收金额。不记录庄家名称与押金占用。
       <br>· <b>弹窗顶部一排筛选胶囊</b>：全部 / 调水 / 封盘 / 补充押金 / 赛事下架，各带条数，点击按类型过滤；该类型无记录时给空态提示。运营在后台也能核查。庄家可在自己盘上下注，存在「先低价买入再调高赔率诱多」的操纵路径，因此调水与庄家自投都必须留痕。</li>
     <li><b>立即封盘</b>：<b>以玩法为单位</b>。做市定价下同一玩法内各投注项共享同一条价格曲线，单独封掉其中一项会破坏跨玩法同价、产生套利空间，因此封盘必须整个玩法一起封。</li>
     <li><b>分享</b>：分享该玩法及其投注项赔率到金刚，接收方进入本场赛事详情并定位到该玩法。</li>
     <li><b>移除</b>：仅该玩法无任何成交时可移除。移除会改变比分状态的合并方式，其余玩法赔率随之重算；已成交份额按原成交赔率结算不受影响。</li>
     <li><b>补充押金</b>：追加押金后本场最大亏损上限提高，<b>盘口流动性同步加深</b>（同样金额对赔率的推动变小），<b>当前赔率保持不变</b>；已售罄的盘补充后自动恢复为卖出中。</li>
     <li><b>赛事下架</b>：庄家主动停止本场收单。二次确认后<b>不可撤销</b>，全部盘口停止接新注，状态转为<b>已封盘</b>；<b>已成交子单照常等待赛果结算</b>，未消费押金结算后退回；已持有份额的玩家不可卖出。
+      <br>· 下架后赛事<b>仍带锁留在赛事列表到开赛后 90 分钟</b>，玩家能进详情查看但不能投注，与自动封盘的表现一致。
       <br>· <b>与运营「强制下架」是两个不同操作，不可共用同一个接口</b>：庄家的赛事下架只停止收单，交易仍然有效、走正常结算；运营的强制下架是撤销全部成交、投注金额原路退回、押金全额解冻、本场不计盈亏，状态转为<b>已撤销</b>。两者结果完全不同，需要各自的接口。</li>
     <li><b>录入赛果</b>：庄家填入常规时间比分并提交，盘转为待审核，由运营核对后结算。</li>
   </ul>
@@ -709,7 +717,7 @@ input:focus{border-color:#FF8C00}
   <h4>底部操作区（按状态）</h4>
   <ul>
     <li><b>卖出中 / 已售罄</b>：<b>补充押金 / 赛事下架</b>。</li>
-    <li><b>已封盘</b>：录入赛果。</li>
+    <li><b>已封盘</b>：开赛满 90 分钟后为「录入赛果」按钮；不足 90 分钟时不出按钮，改为一行提示「比赛进行中，开赛满 90 分钟后可录入赛果」。</li>
     <li><b>待审核</b>：展示等待审核提示，无操作按钮。</li>
     <li><b>已结算 / 已撤销</b>：整条隐藏，返回走左上角返回按钮。</li>
   </ul>
@@ -723,7 +731,7 @@ input:focus{border-color:#FF8C00}
   <h4>我要开盘（入口在本页最上方）</h4>
   <ul>
     <li><b>只能开未开赛的比赛</b>：提交时校验开赛时间晚于当前时间、开盘时间早于开赛时间、两者至少间隔 5 分钟；任一不满足即拦截并提示。本产品只做足球的赛前盘（早盘与今日盘），不做滚球。</li>
-    <li><b>赛事信息</b>：赛事名称、主客队名与队徽、<b>开赛时间与开盘时间</b>（并排，均必填）、赛事直播地址（选填）。开盘时间字段名后带 ⓘ，说明开盘时间、封盘时间（固定开赛前 5 分钟）与列表展示窗口（开赛后 90 分钟）。</li>
+    <li><b>赛事信息</b>：赛事名称、主客队名与队徽、<b>开赛时间与开盘时间</b>（并排，均必填）、赛事直播地址（选填）。开盘时间字段名后带 ⓘ，说明开盘时间、封盘时间（固定开赛前 5 分钟）与列表展示窗口（封盘后带锁展示到开赛后 90 分钟，三种封盘方式一致）。</li>
     <li><b>队徽支持上传图片</b>：点队徽方块弹出选择面板，上方为上传区（支持 PNG / JPG，建议正方形，不超过 2MB），下方保留内置图标供快速选择。已上传图片时可「移除图片，改用图标」。上传后在表单与赛事列表、详情中按图片展示。</li>
     <li><b>赔率生成方式</b>：开关「按均进球数自动生成赔率」，ⓘ 紧跟开关名。
       <br>· <b>开启</b>：填两队<b>均进球数</b>（该队在这场预计能进几个球，0.1~6）。ⓘ 里重点解释<b>为什么可以是小数</b>——它不是「这场一定进几个」，而是平均下来能进几个；足球进球少，一两个球的差别对赔率影响很大，必须用小数才描述得准。下方一行展示<b>最热比分</b>前三项与「更多 ›」，点击弹出 7×7 <b>比分概率分布</b>表格块。
@@ -771,7 +779,8 @@ input:focus{border-color:#FF8C00}
     <li>按日明细表三列：<b>日期 / 买单输赢 / 坐庄盈亏 / 合计</b>。</li>
     <li>展开某一日时，分<b>买单</b>与<b>坐庄</b>两组。坐庄组字段为：结算场次、收到投注、押金合计、子单笔数、本日盈亏；底部提供<b>「查看坐庄 ›」</b>跳转到坐庄页。当日无坐庄结算时该组不展示。<b>本期抽水为 0，不展示平台抽水行</b>。</li>
     <li>坐庄盈亏的计算<b>与开盘详情同源</b>：收到投注合计 − 命中兑付合计 = 本场净盈亏。报表与详情不得各算各的。</li>
-    <li>归集口径：<b>按结算时间</b>归集，<b>只统计已结算</b>的盘；进行中（卖出中 / 已售罄 / 已封盘 / 待审核）的盘不计入盈亏，只在顶部以「进行中坐庄 N 场 冻结押金 X」的形式展示快照，该快照不受时间筛选影响。</li>
+    <li>归集口径：<b>按结算时间</b>归集，<b>只统计已结算</b>的盘；进行中的盘不计入盈亏，只在顶部以快照形式展示，该快照不受时间筛选影响。</li>
+    <li><b>「进行中」与「冻结押金」是两个口径，不要求一一对应</b>——进行中<b>只算已上架、未结算</b>的盘：卖出中 / 已售罄 / 已封盘 / 赛果待审核 / 赛果被驳回，<b>不含开盘待审核</b>（盘还没上架，玩家看不到，不算进行中）；冻结押金在此基础上<b>再加开盘待审核</b>的盘，因为提交开盘时押金就已冻结。两个数在快照里分开写，下方用小字说明差在哪里，不要让人以为场数乘以均押金等于冻结总额。</li>
   </ul>
 </div>
 
@@ -1444,7 +1453,7 @@ function cmOpenOwn(id){cmCur=cmFind(id);cmSubOpen={};cmOwnTab='all';go('pg-cmown
 /* 赛事切换:列出当前可投注与已封盘的赛事,点选直接跳转 */
 function cmSwitchSheet(){
   const cur=cmCur;
-  const arr=CM.filter(c=>!c.offShelf&&cmInWindow(c))
+  const arr=CM.filter(c=>cmInWindow(c))
     .slice().sort((a,b)=>String(a.time).localeCompare(String(b.time)));
   cfm(`<h3 style="font-size:15px;text-align:center;margin-bottom:12px">切换赛事</h3>
     ${arr.length?`<div style="max-height:56vh;overflow-y:auto">${arr.map(c=>{
@@ -1679,7 +1688,6 @@ function cmDoBet(){
 let cmBets=[];
 
 /* ═════ 庄家控盘:调价 / 补充押金 / 封盘 / 录入赛果 ═════ */
-let cmAdjIt=null, cmAdjPt='';
 
 /* ═════ 开盘详情(庄家视角,从卖单进入)——版式对齐一期私盘开盘详情 ═════ */
 function cmRenderOwnDetail(){
@@ -1730,9 +1738,11 @@ function cmRenderOwnDetail(){
     ${done?`<div class="hint" style="margin-bottom:10px;background:#E8F7EF;color:#1D6E4E">本场已结算,赛果 <b>${c.score[0]}-${c.score[1]}</b>。押金已全额解冻退回,盈亏已入账。</div>`:''}
     ${closed?`<div class="hint" style="margin-bottom:10px;background:#FDECEC;color:#C0392B">本场已撤销,全部成交已撤销、投注金额原路退回,押金全额解冻,本场不计盈亏。</div>`:''}
     ${c.state==='soldout'?`<div class="hint" style="margin-bottom:10px">押金已接近上限,暂时无法接受新注。<b>补充额度</b>后可恢复收单。</div>`:''}
-    ${c.state==='sealed'?`<div class="hint" style="margin-bottom:10px;background:${c.autoSealed?'#FFF8EC':'#F2F3F5'}">${c.autoSealed
-      ?`已到自动封盘时点（开赛前 ${cmSealMin(c)} 分钟），盘口已停止收单。比赛结束后<b>请录入赛果</b>，提交后由运营审核，审核通过即正式结算。`
-      :'已停止收单。比赛结束后请录入赛果,提交后由运营审核,审核通过即正式结算。'}</div>`:''}
+    ${c.state==='sealed'?`<div class="hint" style="margin-bottom:10px;background:${cmEnded(c)?'#FFF8EC':'#F2F3F5'}">${cmEnded(c)
+      ?'<b>比赛已结束</b>，请录入赛果。提交后由运营审核，审核通过即正式结算。'
+      :(c.autoSealed
+        ?`已到自动封盘时点（开赛前 ${cmSealMin(c)} 分钟），盘口已停止收单。<b>比赛进行中</b>，开赛满 90 分钟后可录入赛果。`
+        :'已停止收单。<b>比赛进行中</b>，开赛满 90 分钟后可录入赛果。')}</div>`:''}
     ${c.state==='pending'?`<div class="hint" style="margin-bottom:10px">赛果 <b>${c.score[0]}-${c.score[1]}</b> 已提交,等待运营审核。审核通过后正式结算并兑付。</div>`:''}
     ${c.state==='auditing'?`<div class="hint" style="margin-bottom:10px">开盘申请已提交,等待运营审核。审核通过后自动上架并冻结押金。</div>`:''}
     <div class="stat4" style="margin:-4px 0 10px">
@@ -1787,22 +1797,29 @@ function cmRenderOwnDetail(){
             :(sealed?'<span class="tag tag-sealed">已封盘</span>':'')}</div>
         <div class="row" style="margin-top:7px;gap:6px;align-items:center;flex-wrap:nowrap">
           <span class="muted nowrap" style="font-size:12px;flex-shrink:0">当前赔率</span>
-          ${canOp?`
-          <div class="row" style="gap:0;flex-shrink:0">
-            <span style="width:28px;height:30px;border:1px solid #e3e5e8;border-right:none;border-radius:7px 0 0 7px;display:flex;align-items:center;justify-content:center;font-size:16px;color:#E24B4A;cursor:pointer;user-select:none"
-              onclick="cmStepAdj('${mk.key}','${it.key}',-1)">－</span>
-            <input inputmode="decimal" id="od-${it.key}" value="${cmOdInput[it.key]!==undefined?cmOdInput[it.key]:f2(od)}"
-              style="width:60px;height:30px;border:1px solid #FF8C00;border-left:none;border-right:none;padding:0 4px;font-size:14px;font-weight:700;color:#1D9E75;text-align:center;outline:none"
-              oninput="cmOdInput['${it.key}']=this.value"
-              onblur="cmApplyOdds('${mk.key}','${it.key}')"
-              onkeydown="if(event.key==='Enter')this.blur()">
-            <span style="width:28px;height:30px;border:1px solid #e3e5e8;border-left:none;border-radius:0 7px 7px 0;display:flex;align-items:center;justify-content:center;font-size:16px;color:#1D9E75;cursor:pointer;user-select:none"
-              onclick="cmStepAdj('${mk.key}','${it.key}',1)">＋</span>
-          </div>`
-          :`<b class="odds-g nowrap" style="font-size:14px">@${f2(od)}</b>`}
+          <b class="odds-g nowrap" style="font-size:15px">@${f2(od)}</b>
           <span class="muted nowrap" style="font-size:11px">开盘 @${f2(od0)}</span>
           <span class="grow"></span>
           ${canOp?`<button class="btn btn-ro btn-sm" style="flex:0 0 50px;height:30px;padding:0;font-size:12px" onclick="cmSealMk('${mk.key}')">封盘</button>`:''}</div>
+        ${canOp?(()=>{
+          /* 调水:四档固定比例按钮,新赔率 = 当前赔率 × 系数。
+             到累计闸门(相对开盘赔率 ±50%)的方向整档置灰,点了也拦 */
+          const dr=od0?(od-od0)/od0:0;
+          return `<div class="row" style="margin-top:7px;gap:6px;flex-wrap:nowrap">
+            ${ADJ_STEPS.map(([f,lb])=>{
+              const up=f>1;
+              const blocked = od0 ? (up ? dr>=ADJ_DRIFT_MAX-1e-9 : dr<=-ADJ_DRIFT_MAX+1e-9) : false;
+              return `<span style="flex:1;height:30px;border:1px solid ${blocked?'#ececf0':(up?'#CFE9DE':'#F5D2D1')};border-radius:7px;
+                display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;
+                color:${blocked?'#c9ced6':(up?'#1D9E75':'#E24B4A')};background:${blocked?'#FAFAFB':'#fff'};
+                cursor:${blocked?'not-allowed':'pointer'};user-select:none"
+                onclick="${blocked?'':`cmPctAdj('${mk.key}','${it.key}',${f})`}">${lb}</span>`;
+            }).join('')}
+          </div>
+          <div class="row" style="margin-top:4px">
+            <span class="muted nowrap" style="font-size:11px">累计偏离 ${dr>0?'+':''}${(dr*100).toFixed(1)}% / 上限 ±${Math.round(ADJ_DRIFT_MAX*100)}%</span>
+          </div>`;
+        })():''}
         <div class="row" style="margin-top:4px;font-size:12px;gap:10px;flex-wrap:wrap">
           <span class="nowrap">已收 ${curAmt(got)}</span>
           <span class="nowrap">命中需赔 ${curAmt(hold)}</span>
@@ -1831,7 +1848,9 @@ function cmRenderOwnDetail(){
   if(c.state==='open'||c.state==='soldout')fh=`<div class="row" style="gap:8px">
     <button class="btn btn-o grow" onclick="cmTopupSheet()">补充押金</button>
     <button class="btn btn-r grow" onclick="cmOffSheet()">赛事下架</button></div>`;
-  else if(c.state==='sealed')fh=`<button class="btn btn-p" style="width:100%" onclick="cmScoreSheet()">录入赛果</button>`;
+  else if(c.state==='sealed')fh=cmEnded(c)
+    ?`<button class="btn btn-p" style="width:100%" onclick="cmScoreSheet()">录入赛果</button>`
+    :`<div class="hint" style="text-align:center">比赛进行中，<b>开赛满 90 分钟后</b>可录入赛果</div>`;
   else if(c.state==='rejected')fh=`<button class="btn btn-p" style="width:100%" onclick="cmScoreSheet()">重新录入赛果</button>`;
   else if(c.state==='pending')fh=`<div class="hint">赛果 <b>${c.score[0]}-${c.score[1]}</b> 已提交,等待运营审核。</div>`;
   $('co-footer').innerHTML=fh;
@@ -1857,14 +1876,17 @@ function cmDoOff(){
   toast('赛事已下架,等待录入赛果');
 }
 let cmOvFold=true, cmResFold=false, cmStFilter='all', cmLiveOn=false;
-/* 调水闸门:单次幅度上限(赔率增减量)、累计幅度上限(相对开盘赔率的偏离) */
-const ADJ_ONCE_MAX=0.05, ADJ_TOTAL_MAX=0.30;
+/* 调水:四档固定比例按钮,新赔率 = 当前赔率 × 系数,不再有自由输入与 ±0.01 步进 */
+const ADJ_STEPS=[[0.95,'-5%'],[0.99,'-1%'],[1.01,'+1%'],[1.05,'+5%']];
+/* 调水闸门:单项累计偏离上限——当前赔率相对开盘赔率的偏离不得超过 ±50%
+   即 当前赔率 ÷ 开盘赔率 必须落在 [0.5, 1.5]。后台可配,不写死在前端 */
+const ADJ_DRIFT_MAX=0.50;
 /* 调水操作日志:每次调水留痕,供运营核查 */
 let cmAdjLog=[
-  {cid:'CM001',key:'wdl_H',item:'主胜',mk:'全场 独赢',pt:-0.03,before:1.96,after:1.93,sold:50,use:1.5,by:'金刚庄',time:'12-26 15:20'},
-  {cid:'CM001',key:'ou2.5_O',item:'大 2.5',mk:'全场 大/小 2.5',pt:0.05,before:1.91,after:1.96,sold:50,use:1.5,by:'金刚庄',time:'12-26 16:05'},
-  {cid:'CM001',key:'wdl_A',item:'客胜',mk:'全场 独赢',pt:0.02,before:3.64,after:3.66,sold:0,use:0,by:'金刚庄',time:'12-26 17:42'},
-  {cid:'CM003',key:'wdl_A',item:'客胜',mk:'全场 独赢',pt:-0.04,before:2.18,after:2.14,sold:150,use:3.0,by:'金刚庄',time:'12-25 11:30'}
+  {cid:'CM001',key:'wdl_H',item:'主胜',mk:'全场 独赢',pt:-0.03,pct:-1,drift:-1.5,before:1.96,after:1.93,sold:50,use:1.5,by:'金刚庄',time:'12-26 15:20'},
+  {cid:'CM001',key:'ou2.5_O',item:'大 2.5',mk:'全场 大/小 2.5',pt:0.09,pct:5,drift:4.7,before:1.91,after:2.00,sold:50,use:1.5,by:'金刚庄',time:'12-26 16:05'},
+  {cid:'CM001',key:'wdl_A',item:'客胜',mk:'全场 独赢',pt:0.04,pct:1,drift:1.0,before:3.64,after:3.68,sold:0,use:0,by:'金刚庄',time:'12-26 17:42'},
+  {cid:'CM003',key:'wdl_A',item:'客胜',mk:'全场 独赢',pt:-0.11,pct:-5,drift:-5.0,before:2.18,after:2.07,sold:150,use:3.0,by:'金刚庄',time:'12-25 11:30'}
 ];
 let cmSubOpen={}, cmSealedMk={};
 function cmSealed(c,mkKey){return !!(cmSealedMk[c.id]&&cmSealedMk[c.id][mkKey])}
@@ -1908,95 +1930,9 @@ function cmAddMkSheet(){
     <button class="btn btn-g" style="width:100%;margin-top:12px" onclick="closeCfm()">关闭</button>`);
 }
 
-function cmAdjSheet(mkKey,itKey){
-  const c=cmCur; if(!c||c.state!=='open')return;
-  cmAdjIt=cmItem(c,itKey); cmAdjPt='';
-  cmRenderAdj(); show('ov-cfm');
-}
-function cmRenderAdj(){
-  const c=cmCur,e=c.eng,cfg=c.cfg,it=cmAdjIt;
-  const cur=EG.showOdds(e,cfg,it);
-  /* 开盘赔率:自定义赛事无官方盘可参照,用庄家自己设定的开盘价作基准 */
-  let open0=cur;
-  try{
-    const m0=EG.init(cfg);
-    const it0=m0.mks.flatMap(x=>x.items).find(x=>x.key===it.key);
-    if(it0)open0=EG.showOdds(m0,cfg,it0);
-  }catch(err){}
-  const drift=open0?((cur-open0)/open0*100):0;
-  /* 调整点位 = 赔率增减量(两位小数,可为负) */
-  const pt=parseFloat(cmAdjPt)||0;
-  const target=+(cur+pt).toFixed(2);
-  /* 二分求达到目标赔率所需的推动量,用于确认时落库 */
-  const shiftFor=tgt=>{
-    if(Math.abs(tgt-cur)<1e-6)return 0;
-    const q0=e.q.slice();
-    const oddsAt=d=>{const q=q0.slice();it.sidx.forEach(k=>q[k]+=d);
-      const bk=e.q;e.q=q;const o=EG.showOdds(e,cfg,it);e.q=bk;return o};
-    let lo=-e.b*4, hi=e.b*4;
-    for(let t=0;t<70;t++){const mid=(lo+hi)/2; oddsAt(mid)>tgt?lo=mid:hi=mid}
-    return (lo+hi)/2;
-  };
-  /* 累计调水幅度:本场该投注项历次调水的绝对值之和 */
-  const used=cmAdjLog.filter(x=>x.cid===c.id&&x.key===it.key).reduce((a,x)=>a+Math.abs(x.pt),0);
-  const left=+(ADJ_TOTAL_MAX-used).toFixed(2);
-  const inRange = pt!==0 && target>=cfg.minOdds && target<=(cfg.maxOdds||99);
-  const onceOk  = Math.abs(pt)<=ADJ_ONCE_MAX+1e-9;
-  const totalOk = Math.abs(pt)<=left+1e-9;
-  const okRange = inRange && onceOk && totalOk;
-  let warn='';
-  if(pt!==0&&!inRange) warn = target<cfg.minOdds?`新赔率低于平台最低赔率 ${f2(cfg.minOdds)}`:`新赔率超过赔率封顶 ${f2(cfg.maxOdds||99)}`;
-  else if(pt!==0&&!onceOk) warn = `单次调水幅度不得超过 ${ADJ_ONCE_MAX.toFixed(2)}`;
-  else if(pt!==0&&!totalOk) warn = `本项累计调水已用 ${used.toFixed(2)}，剩余额度 ${left.toFixed(2)}`;
-  const mk=e.mks.find(x=>x.items.some(y=>y.key===it.key));
-  const step=v=>`<span style="width:38px;height:38px;border:1px solid #e3e5e8;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:18px;color:#666;cursor:pointer;flex-shrink:0;background:#fff;user-select:none"
-      onclick="cmAdjPt=(((parseFloat(cmAdjPt)||0)+(${v}))).toFixed(2);cmRenderAdj()">${v>0?'＋':'－'}</span>`;
-  $('cfm-body').innerHTML=`
-    <h3 style="font-size:15px;text-align:center;margin-bottom:14px">调水 · ${mk.name} · ${it.name}</h3>
-    <div class="row" style="margin-top:10px">
-      <span class="muted grow" style="font-size:13px">当前庄单赔率</span>
-      <span class="nowrap" style="font-size:15px;font-weight:700;color:#222">@${f2(cur)}</span></div>
-    <div class="row" style="margin-top:12px">
-      <span class="muted grow" style="font-size:13px">开盘赔率</span>
-      <span class="nowrap" style="font-size:14px;color:#9aa0a6">@${f2(open0)}（参考）${Math.abs(drift)>=0.5?`<span style="margin-left:5px;color:${drift>0?'#1D9E75':'#E24B4A'}">${drift>0?'↑':'↓'}${Math.abs(drift).toFixed(1)}%</span>`:''}</span></div>
-    <div class="row" style="margin-top:14px">
-      <span class="muted grow" style="font-size:13px">调整点位</span>
-      <div class="row" style="gap:0;flex-shrink:0">
-        ${step(-0.01)}
-        <input id="cm-adj" inputmode="decimal" value="${cmAdjPt||'0.00'}"
-          style="width:76px;height:38px;border:1px solid #e3e5e8;border-left:none;border-right:none;padding:0 6px;font-size:15px;font-weight:600;text-align:center;outline:none;background:#fff"
-          oninput="cmAdjPt=this.value;cmRenderAdj();setTimeout(()=>{const i=$('cm-adj');if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length)}},0)">
-        ${step(0.01)}
-      </div>
-      <span class="muted nowrap" style="font-size:11px;margin-left:8px">可为负，两位小数</span></div>
-    <div class="row" style="margin-top:6px">
-      <span class="grow"></span>
-      <span class="muted nowrap" style="font-size:11px">单次上限 ${ADJ_ONCE_MAX.toFixed(2)} · 本项累计剩余 ${left.toFixed(2)} / ${ADJ_TOTAL_MAX.toFixed(2)}</span></div>
-    <div class="row" style="margin-top:14px">
-      <span class="muted grow" style="font-size:13px">新庄单赔率</span>
-      <span class="nowrap" style="font-size:17px;font-weight:800;color:${okRange?'#1D9E75':(pt===0?'#9aa0a6':'#E24B4A')}">@${f2(pt===0?cur:target)}</span></div>
-    ${warn?`<div class="hint" style="margin-top:10px;background:#FDECEC;color:#C0392B">${warn}</div>`:''}
-    <div class="muted" style="font-size:11px;margin-top:12px;line-height:1.7">已成交子单按原赔率结算不受影响。调水会同步推动同玩法其他投注项的赔率反向变动。</div>
-    <div class="row" style="gap:10px;margin-top:16px">
-      <button class="btn btn-g grow" style="height:46px;font-size:15px" onclick="closeCfm()">取消</button>
-      <button class="btn btn-p grow" style="height:46px;font-size:15px" ${okRange?'':'disabled'} onclick="cmDoAdj(${shiftFor(target)})">确认调水</button></div>`;
-}
+/* 原「－ 数值 ＋」调水弹窗(cmAdjSheet / cmRenderAdj / cmDoAdj)已删除:
+   调水改为开盘详情内的四档比例按钮,不再有自由输入的弹窗 */
 
-function cmDoAdj(shift){
-  const c=cmCur,e=c.eng,it=cmAdjIt;
-  const before=EG.showOdds(e,c.cfg,it);
-  const rkBefore=EG.risk(e,c.cfg);
-  it.sidx.forEach(k=>e.q[k]+=shift);
-  const after=EG.showOdds(e,c.cfg,it);
-  /* 操作日志:时间、投注项、调整前后赔率、调整幅度、当时敞口,供运营事后核查 */
-  cmAdjLog.unshift({cid:c.id,key:it.key,item:it.name,
-    mk:(e.mks.find(x=>x.items.some(y=>y.key===it.key))||{}).name||'',
-    pt:+(after-before).toFixed(2), before:+before.toFixed(2), after:+after.toFixed(2),
-    sold:+(e.cash||0).toFixed(2), use:+(rkBefore.use*100).toFixed(1),
-    by:BANKER_NICK, time:new Date().toISOString().slice(5,16).replace('T',' ')});
-  closeCfm(); cmRenderOwnDetail(); renderHome();
-  toast('已调水,当前赔率 @'+f2(after));
-}
 
 
 function cmTopupSheet(){cmTopup='';cmRenderTopup();show('ov-cfm')}
@@ -2046,7 +1982,13 @@ function cmSealSheet(){
       <button class="btn btn-g grow" onclick="closeCfm()">取消</button>
       <button class="btn btn-r grow" onclick="cmDoSeal()">确认封盘</button></div>`);
 }
-function cmScoreSheet(){cmSH='';cmSA='';cmRenderScore();show('ov-cfm')}
+function cmScoreSheet(){
+  /* 开赛满 90 分钟前不允许录入赛果。前端不展示入口,这里再拦一次;
+     正式版服务端同样要按「开赛时间 + 90 分钟」校验,不能只靠前端藏按钮 */
+  const c=cmCur;
+  if(c&&c.state==='sealed'&&!cmEnded(c))return toast('比赛尚未结束，开赛满 90 分钟后才能录入赛果');
+  cmSH='';cmSA='';cmRenderScore();show('ov-cfm');
+}
 function cmRenderScore(){
   const c=cmCur;
   const h=parseInt(cmSH),a=parseInt(cmSA);
@@ -2098,33 +2040,48 @@ function cmLog(c,type,detail,extra){
     dep:c.dep,
     by:BANKER_NICK, time:new Date().toISOString().slice(5,16).replace('T',' ')},extra||{}));
 }
-/* 调水:当前赔率直接改成目标值,或用 ＋/－ 按 0.01 步进 */
-let cmQA={}, cmOdInput={};
-function cmApplyOdds(mkKey,itKey){
+/* 调水:四档固定比例按钮(-5% / -1% / +1% / +5%),新赔率 = 当前赔率 × 系数 */
+/* 该投注项的开盘赔率:用开盘时的配置重建一次引擎读出,作为累计偏离的基准 */
+function cmOpenOdds(c,itKey){
+  try{
+    const m0=EG.init(c.cfg);
+    const it0=m0.mks.flatMap(x=>x.items).find(x=>x.key===itKey);
+    if(it0)return EG.showOdds(m0,c.cfg,it0);
+  }catch(err){}
+  return 0;
+}
+/* 累计偏离:当前赔率相对开盘赔率的变化率,闸门为 ±ADJ_DRIFT_MAX */
+function cmDrift(c,itKey,odds){
+  const o0=cmOpenOdds(c,itKey);
+  if(!o0)return 0;
+  const cur=odds!==undefined?odds:EG.showOdds(c.eng,c.cfg,cmItem(c,itKey));
+  return (cur-o0)/o0;
+}
+/* 点击某一档比例按钮 */
+function cmPctAdj(mkKey,itKey,factor){
   const c=cmCur,e=c.eng,cfg=c.cfg;
   const it=cmItem(c,itKey); if(!it)return;
   const cur=EG.showOdds(e,cfg,it);
-  const target=parseFloat(cmOdInput[itKey]);
-  delete cmOdInput[itKey];
-  if(isNaN(target)||Math.abs(target-cur)<0.005){cmRenderOwnDetail();return}
-  cmSetOdds(mkKey,itKey,+target.toFixed(2));
+  cmSetOdds(mkKey,itKey,+(cur*factor).toFixed(2),factor);
 }
-function cmStepAdj(mkKey,itKey,dir){
-  const c=cmCur,it=cmItem(c,itKey); if(!it)return;
-  const cur=EG.showOdds(c.eng,c.cfg,it);
-  cmSetOdds(mkKey,itKey,+(cur+dir*0.01).toFixed(2));
-}
-/* 把该投注项赔率调到目标值:校验闸门与上下限后推动价格并留痕 */
-function cmSetOdds(mkKey,itKey,target){
+/* 把该投注项赔率调到目标值:校验累计闸门与上下限后推动价格并留痕 */
+function cmSetOdds(mkKey,itKey,target,factor){
   const c=cmCur,e=c.eng,cfg=c.cfg;
   if(!(c.state==='open'||c.state==='soldout')){cmRenderOwnDetail();return toast('当前状态不可调水')}
   const it=cmItem(c,itKey); if(!it)return;
   const cur=EG.showOdds(e,cfg,it);
   const pt=+(target-cur).toFixed(2);
-  if(!pt)return cmRenderOwnDetail();
-  if(Math.abs(pt)>ADJ_ONCE_MAX+1e-9){cmRenderOwnDetail();return toast('单次调水幅度不得超过 '+ADJ_ONCE_MAX.toFixed(2))}
-  const used=cmAdjLog.filter(x=>x.cid===c.id&&x.key===itKey).reduce((a,x)=>a+Math.abs(x.pt),0);
-  if(Math.abs(pt)>ADJ_TOTAL_MAX-used+1e-9){cmRenderOwnDetail();return toast('本项累计调水已用 '+used.toFixed(2)+',剩余 '+(ADJ_TOTAL_MAX-used).toFixed(2))}
+  if(!pt){cmRenderOwnDetail();return toast('该档调整幅度不足 0.01，赔率没有变化')}
+  /* 累计闸门:调整后相对开盘赔率的偏离不得超过 ±50% */
+  const o0=cmOpenOdds(c,itKey);
+  if(o0){
+    const dr=(target-o0)/o0;
+    if(Math.abs(dr)>ADJ_DRIFT_MAX+1e-9){
+      cmRenderOwnDetail();
+      return toast('本项累计调水已到上限 ±'+Math.round(ADJ_DRIFT_MAX*100)+'%（开盘 @'+f2(o0)+'，可调 @'
+        +f2(o0*(1-ADJ_DRIFT_MAX))+' ~ @'+f2(o0*(1+ADJ_DRIFT_MAX))+'）');
+    }
+  }
   if(target<cfg.minOdds){cmRenderOwnDetail();return toast('不得低于最低赔率 '+f2(cfg.minOdds))}
   if(target>(cfg.maxOdds||99)){cmRenderOwnDetail();return toast('不得高于最高赔率 '+f2(cfg.maxOdds||99))}
   const q0=e.q.slice();
@@ -2139,39 +2096,11 @@ function cmSetOdds(mkKey,itKey,target){
   cmLog(c,'调水',((e.mks.find(x=>x.items.some(y=>y.key===itKey))||{}).name||'')+' · '+it.name,
     {key:itKey,item:it.name,mk:(e.mks.find(x=>x.items.some(y=>y.key===itKey))||{}).name||'',
      pt:+(after-cur).toFixed(2), before:+cur.toFixed(2), after:+after.toFixed(2),
+     pct:factor?+((factor-1)*100).toFixed(0):undefined,
+     drift:o0?+(((after-o0)/o0)*100).toFixed(1):undefined,
      use:+(rkBefore.use*100).toFixed(1)});
   cmRenderOwnDetail(); renderHome();
-  toast('已调水,当前赔率 @'+f2(after));
-}
-function cmQuickAdj(mkKey,itKey,dir){
-  const c=cmCur,e=c.eng,cfg=c.cfg;
-  const it=cmItem(c,itKey); if(!it)return;
-  const step=Math.abs(parseFloat(cmQA[itKey]))||0.01;
-  const pt=(dir>0?1:-1)*step;
-  if(Math.abs(pt)>ADJ_ONCE_MAX+1e-9)return toast('单次调水幅度不得超过 '+ADJ_ONCE_MAX.toFixed(2));
-  const used=cmAdjLog.filter(x=>x.cid===c.id&&x.key===itKey).reduce((a,x)=>a+Math.abs(x.pt),0);
-  if(Math.abs(pt)>ADJ_TOTAL_MAX-used+1e-9)
-    return toast('本项累计调水已用 '+used.toFixed(2)+',剩余 '+(ADJ_TOTAL_MAX-used).toFixed(2));
-  const cur=EG.showOdds(e,cfg,it), target=+(cur+pt).toFixed(2);
-  if(target<cfg.minOdds)return toast('新赔率低于最低赔率 '+f2(cfg.minOdds));
-  if(target>(cfg.maxOdds||99))return toast('新赔率超过最高赔率 '+f2(cfg.maxOdds||99));
-  /* 二分求达到目标赔率所需的推动量 */
-  const q0=e.q.slice();
-  const oddsAt=d=>{const q=q0.slice();it.sidx.forEach(k=>q[k]+=d);
-    const bk=e.q;e.q=q;const o=EG.showOdds(e,cfg,it);e.q=bk;return o};
-  let lo=-e.b*4, hi=e.b*4;
-  for(let t=0;t<70;t++){const mid=(lo+hi)/2; oddsAt(mid)>target?lo=mid:hi=mid}
-  const shift=(lo+hi)/2;
-  const rkBefore=EG.risk(e,cfg);
-  it.sidx.forEach(k=>e.q[k]+=shift);
-  const after=EG.showOdds(e,cfg,it);
-  c.priced=true;   /* 调过水:开盘缩放的保证失效,后续成交逐笔校验押金 */
-  cmLog(c,'调水',((e.mks.find(x=>x.items.some(y=>y.key===itKey))||{}).name||'')+' · '+it.name,
-    {key:itKey,item:it.name,mk:(e.mks.find(x=>x.items.some(y=>y.key===itKey))||{}).name||'',
-     pt:+(after-cur).toFixed(2), before:+cur.toFixed(2), after:+after.toFixed(2),
-     use:+(rkBefore.use*100).toFixed(1)});
-  cmRenderOwnDetail(); renderHome();
-  toast('已调水,当前赔率 @'+f2(after));
+  toast('已调水，当前赔率 @'+f2(after));
 }
 /* ⑱ 实力值可编辑:重建引擎并把已成交份额搬过去,已成交按原赔率结算不受影响 */
 function cmEditLam(side,v){
@@ -2225,7 +2154,7 @@ function cmAdjLogSheet(f){
         <div class="row" style="margin-top:3px">
           <span class="muted nowrap" style="font-size:11px">${r.time}</span>
           <span class="grow"></span>
-          ${r.before!==undefined?`<span class="muted nowrap" style="font-size:11px">@${f2(r.before)} → @${f2(r.after)}</span>`
+          ${r.before!==undefined?`<span class="muted nowrap" style="font-size:11px">${r.pct!==undefined?`${r.pct>0?'+':''}${r.pct}% · `:''}@${f2(r.before)} → @${f2(r.after)}${r.drift!==undefined?` · 累计 ${r.drift>0?'+':''}${r.drift}%`:''}</span>`
             :`<span class="muted nowrap" style="font-size:11px">已收 ${curAmt(r.sold)} · 子单 ${r.subs||0} 笔</span>`}</div>
       </div>`}).join('')}</div>`
     :`<div class="muted" style="text-align:center;padding:26px">${cmLogFilter==='all'?'本场暂无操盘记录':'没有「'+cmLogFilter+'」类型的记录'}</div>`}
@@ -2866,7 +2795,7 @@ function cmSealTip(){
     <div style="font-size:13px;color:#444;line-height:1.9">
       <b>开盘时间</b>：到这个时间后赛事才出现在赛事列表，玩家可以开始投注。<br><br>
       <b>封盘时间</b>：固定为<b>开赛前 5 分钟</b>，由系统自动执行，不需要你设置。到点后盘口停止收单，玩家不能再投注；比赛结束后你来录入赛果。<br><br>
-      赛事在列表中展示到<b>开赛后 90 分钟</b>，这段时间玩家仍能找到并查看，但已经封盘、不能投注。
+      封盘后赛事仍在列表中<b>带锁展示到开赛后 90 分钟</b>，这段时间玩家能找到并查看，但不能投注；超过后自动移除，同时你这边开放录入赛果。你中途主动点「赛事下架」的，表现与自动封盘一致。
     </div>
     <button class="btn btn-g" style="width:100%;margin-top:14px" onclick="closeCfm()">知道了</button>`);
 }
@@ -3038,9 +2967,12 @@ let CM=[
   /* 已售罄:押金小,少量成交即触顶 */
   {id:'CM007',title:'河谷杯 小组赛',home:'河谷工匠',away:'石桥联',league:'自定义赛事',time:'12-28 19:00',created:'12-26 11:30',
    banker:'金刚庄',mine:true,state:'soldout',lH:1.45,lA:1.15,dep:300,bucket:'today',sealMin:10,hLogo:'🐻',aLogo:'🦅'},
-  /* 比赛已结束,自动封盘,等待庄家录入赛果 */
+  /* 已过开赛后 90 分钟:比赛已结束,开放录入赛果,同时已从大厅移除 */
   {id:'CM003',title:'山海邀请赛 决赛',home:'山城远征',away:'海港星辰',league:'自定义赛事',time:'12-27 19:00',created:'12-25 09:20',
-   banker:'金刚庄',mine:true,state:'sealed',kicked:true,autoSealed:true,lH:1.80,lA:0.90,dep:5000,bucket:'today',sealMin:15,hLogo:'🦁',aLogo:'🐯'},
+   banker:'金刚庄',mine:true,state:'sealed',kicked:true,autoSealed:true,ended:true,lH:1.80,lA:0.90,dep:5000,bucket:'today',sealMin:15,hLogo:'🦁',aLogo:'🐯'},
+  /* 自动封盘但未满 90 分钟:比赛进行中,大厅带锁展示,尚不能录入赛果 */
+  {id:'CM011',title:'滨海杯 半决赛',home:'滨海飞鱼',away:'岚谷猎隼',league:'自定义赛事',time:'12-28 18:00',created:'12-26 10:40',
+   banker:'金刚庄',mine:true,state:'sealed',kicked:true,autoSealed:true,lH:1.35,lA:1.25,dep:2000,bucket:'today',sealMin:10,hLogo:'🐟',aLogo:'🦅'},
   {id:'CM006',title:'西岭挑战赛',home:'西岭先锋',away:'江城雄师',league:'自定义赛事',time:'12-27 17:00',created:'12-25 08:00',
    banker:'金刚庄',mine:true,state:'pending',score:[1,1],lH:1.40,lA:1.30,dep:2500,bucket:'today',hLogo:'🐺',aLogo:'🐉'},
   {id:'CM004',title:'南北对抗赛',home:'北岭猎人',away:'南坡骑士',league:'自定义赛事',time:'12-26 20:00',created:'12-24 10:15',
@@ -3138,11 +3070,18 @@ function cmSettle(c){
   const net=+(gross-rake).toFixed(2);
   return {stake,pay,gross,rake,net,subs};
 }
-/* 赛事在大厅的展示窗口:开盘时间到 → 开赛后 90 分钟
-   演示用 shown/expired 标记;正式版以服务端时间与开盘时间、开赛时间+90min 比较 */
+/* 比赛是否已结束:以「开赛时间 + 90 分钟」为准(常规时间 90 分钟,中场与补时不另算)。
+   演示用 ended / expired 标记;正式版以服务端时间比较。
+   这一个时点同时决定两件事:大厅结束带锁展示、庄家开放录入赛果,两者首尾相接不重叠 */
+function cmEnded(c){return !!(c.ended||c.expired)}
+/* 赛事在大厅的展示窗口:开盘时间到 → 开赛后 90 分钟。
+   已封盘的盘继续带锁展示到开赛后 90 分钟,到点才从列表移除。
+   三种封盘方式一视同仁——系统自动封盘、庄家把全部玩法逐个封盘、庄家主动「赛事下架」,
+   都是全部盘口停止收单,对玩家的可见性相同,不按来源分支。
+   演示用 shown 标记;正式版以服务端时间与开盘时间、开赛时间+90min 比较 */
 function cmInWindow(c){
   if(c.shown===false)return false;         /* 未到开盘时间,不展示 */
-  if(c.expired)return false;               /* 已过开赛后 90 分钟,不展示 */
+  if(cmEnded(c))return false;              /* 已过开赛后 90 分钟,不展示 */
   return ['open','soldout','sealed'].includes(c.state);
 }
 /* 封盘时间固定为开赛前 5 分钟,不可配置 */
@@ -3430,7 +3369,7 @@ function swE(e,mid){
 function renderHome(){
   /* 独立产品:列表只有自定义赛事,无球类、无盘口页签、无 IM 筛选 */
   renderHomeTop();
-  const arr=CM.filter(c=>!c.offShelf&&cmInWindow(c))
+  const arr=CM.filter(c=>cmInWindow(c))
     .slice().sort((a,b)=>String(a.time).localeCompare(String(b.time)));
   const rows=arr.filter(c=>cmHomeFilter==='all'
     ||(cmHomeFilter==='fav'?cmFav[c.id]
@@ -3455,7 +3394,7 @@ function cmToggleFav(id){
   if((document.querySelector('.page.active')||{}).id==='pg-cmdetail')cmRenderDetail();
 }
 function renderHomeTop(){
-  const cnt=k=>CM.filter(c=>!c.offShelf&&cmInWindow(c)).filter(c=>k==='all'
+  const cnt=k=>CM.filter(c=>cmInWindow(c)).filter(c=>k==='all'
     ||(k==='fav'?cmFav[c.id]
       :(k==='open'?(c.state==='open'||c.state==='soldout'):c.state===k))).length;
   $('home-fbar').innerHTML=[['all','全部'],['open','可投注'],['sealed','已封盘'],['fav','收藏']]
@@ -4600,7 +4539,13 @@ function renderReport(){
   /* 当前快照:未结算与进行中,不参与时间筛选 */
   const bU=buyOrders.filter(o=>o.status==='unsettled');
   const sO=legacySells.filter(l=>l.state==='卖出中'||l.state==='部分成交');
-  const cO=CM.filter(c=>c.mine&&(c.state==='open'||c.state==='soldout'||c.state==='sealed'||c.state==='pending'));
+  /* 进行中:只算已上架、未结算的盘(卖出中 / 已售罄 / 已封盘 / 赛果待审核 / 赛果被驳回),
+     不含开盘待审核——盘还没上架,玩家看不到,不算进行中 */
+  const cO=CM.filter(c=>c.mine&&['open','soldout','sealed','pending','rejected'].includes(c.state));
+  /* 冻结押金:在进行中的基础上再加开盘待审核的盘——提交开盘时押金即已冻结,
+     所以两个数的口径不同,不要求场数与押金一一对应 */
+  const cFz=CM.filter(c=>c.mine&&['open','soldout','sealed','pending','rejected','auditing'].includes(c.state));
+  const cAud=CM.filter(c=>c.mine&&c.state==='auditing');
 
   const cls=v=>v>0?'win':(v<0?'lose':'');
   const sg=v=>curSigned(v);
@@ -4650,7 +4595,8 @@ function renderReport(){
       </div>
     </div>
     <div style="font-size:11px;color:#9aa0a6;margin-top:9px;border-top:1px dashed #f2f3f5;padding-top:8px">
-      待结算 ${bU.length} 笔 ${curAmt(bU.reduce((a,o)=>a+(o.amt||0),0))} · 进行中坐庄 ${cO.length} 场 冻结押金 ${curAmt(cO.reduce((a,c)=>a+(c.dep||0),0))}
+      待结算 ${bU.length} 笔 ${curAmt(bU.reduce((a,o)=>a+(o.amt||0),0))} · 进行中坐庄 ${cO.length} 场 · 冻结押金 ${curAmt(cFz.reduce((a,c)=>a+(c.dep||0),0))}
+      <div style="margin-top:4px;color:#b4bac2;font-size:10px">进行中不含开盘待审核${cAud.length?`；冻结押金含开盘待审核 ${cAud.length} 场 ${curAmt(cAud.reduce((a,c)=>a+(c.dep||0),0))}`:'，冻结押金含开盘待审核的盘'}</div>
     </div>
   </div>
 
@@ -4936,7 +4882,7 @@ function renderOrders(){
             <circle cx="18" cy="5" r="2.6"/><circle cx="6" cy="12" r="2.6"/><circle cx="18" cy="19" r="2.6"/>
             <path d="M8.3 10.8l7.4-4.3M8.3 13.2l7.4 4.3"/></svg>`:''}</div>
         <div class="muted" style="margin:6px 0 4px">${c.home} vs ${c.away}</div>
-        ${c.state==='sealed'?`<div class="hint" style="margin:6px 0 0;padding:6px 9px;font-size:11px">比赛已结束,请录入赛果</div>`:''}
+        ${c.state==='sealed'?`<div class="hint" style="margin:6px 0 0;padding:6px 9px;font-size:11px">${cmEnded(c)?'比赛已结束，请录入赛果':'比赛进行中，开赛满 90 分钟后可录入赛果'}</div>`:''}
         ${c.state==='pending'?`<div class="hint" style="margin:6px 0 0;padding:6px 9px;font-size:11px">赛果已提交,等待运营审核</div>`:''}
         ${c.state==='rejected'?`<div class="hint" style="margin:6px 0 0;padding:6px 9px;font-size:11px;background:#FDECEC;color:#C0392B">赛果被驳回,请进入详情查看原因并重新录入</div>`:''}
         ${c.state==='openRej'?`<div class="hint" style="margin:6px 0 0;padding:6px 9px;font-size:11px;background:#FDECEC;color:#C0392B">开盘未通过审核，本场已撤销，如需继续请重新开盘</div>`:''}
