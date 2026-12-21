@@ -1,0 +1,753 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>金刚预测市场 原型</title>
+<meta name="claude:search" content="预测市场产品交互原型，参考 Polymarket 风格：H5 端浏览事件、看概率走势、买入卖出份额、查看持仓订单与结算；B 端运营后台做事件同步审核上架、交易监控、结算复核和订单查询；另演示从 IM 群聊卡片进入同一套 H5 页面。左侧页面导航，中间为手机或后台画面，右侧为逐页需求说明，数据为模拟。">
+<style>
+:root{--bl:#1652f0;--bl2:#eef3ff;--yes:#1f9d55;--yes2:#e8f6ee;--no:#e0412b;--no2:#fdecea;--ink:#0f172a;--sub:#64748b;--line:#e6e8ec;--bg:#f4f5f7}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 Inter,-apple-system,"PingFang SC","Microsoft YaHei","Noto Sans SC",sans-serif;overflow-x:clip}
+button{font:inherit;cursor:pointer;border:0;background:none;color:inherit;padding:0}
+input,select,textarea{font:inherit;color:inherit}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#app{display:grid;grid-template-columns:210px minmax(0,1fr) 360px;height:100vh}
+#nav{background:#111827;color:#cbd5e1;overflow:auto;padding:16px 10px}
+#nav h1{font-size:16px;color:#fff;margin:2px 8px}
+#nav .ver{font-size:12px;color:#7c8799;margin:2px 8px 10px}
+#nav h2{font-size:12px;color:#7c8799;margin:16px 8px 6px;font-weight:500}
+#nav button{display:block;width:100%;text-align:left;padding:7px 10px;border-radius:6px;font-size:13px;color:#d6dbe4}
+#nav button:hover{background:#1f2937}
+#nav button.on{background:var(--bl);color:#fff}
+#stage{overflow:auto;display:flex;justify-content:center;align-items:flex-start;padding:20px}
+#spec{background:#fff;border-left:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
+#spec .tabs{display:flex;border-bottom:1px solid var(--line)}
+#spec .tabs button{flex:1;padding:12px 0;font-size:13px;color:var(--sub);border-bottom:2px solid transparent}
+#spec .tabs button.on{color:var(--bl);border-color:var(--bl);font-weight:600}
+#specBody{overflow:auto;padding:16px 18px 40px;font-size:13px;line-height:1.7}
+#specBody h3{font-size:15px;margin:0 0 8px}
+#specBody h4{font-size:13px;margin:14px 0 4px;color:var(--bl)}
+#specBody ul{padding-left:18px;margin:4px 0}
+#specBody li{margin:3px 0}
+.tbd{color:#c2410c;background:#fff7ed;border-radius:3px;padding:0 4px;font-size:12px}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.ctl button{border:1px solid var(--line);border-radius:6px;padding:6px 10px;font-size:12px}
+.ctl button.pri{background:var(--bl);color:#fff;border-color:var(--bl)}
+@media(max-width:1100px){#app{grid-template-columns:170px minmax(0,1fr);height:auto}#spec{grid-column:1/-1;border-left:0}}
+@media(max-width:700px){#app{grid-template-columns:1fr}#nav{display:flex;overflow-x:auto;gap:4px}#nav h1,#nav .ver,#nav h2{display:none}#nav button{flex:none;width:auto}}
+</style>
+<div id="app"><nav id="nav"></nav><main id="stage"></main><aside id="spec"><div class="tabs"><button class="on" data-t="spec">需求说明</button><button data-t="ctl">演示控制</button></div><div id="specBody"></div></aside></div>
+
+<style>
+/* ---- 手机 ---- */
+.phone{width:375px;height:780px;background:#fff;border-radius:36px;border:10px solid #0b0b0f;position:relative;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 20px 50px rgba(0,0,0,.18);flex:none}
+.sbar{height:28px;display:flex;justify-content:space-between;align-items:center;padding:0 22px;font-size:12px;font-weight:600;flex:none}
+.scr{flex:1;overflow:auto;background:#fff}
+.top{display:flex;align-items:center;gap:8px;padding:8px 14px;position:sticky;top:0;background:#fff;z-index:2;border-bottom:1px solid #f1f2f4}
+.logo{font-weight:800;font-size:17px;letter-spacing:-.2px;display:flex;align-items:center;gap:6px}
+.logo i{width:22px;height:22px;border-radius:6px;background:var(--bl);display:inline-block}
+.top .sp{flex:1}
+.bal{font-size:12px;border:1px solid var(--line);border-radius:14px;padding:3px 10px;font-weight:600}
+.srch{margin:8px 14px 0;background:#f3f4f6;border-radius:10px;padding:8px 12px;color:#9aa3af;font-size:13px}
+.cats{display:flex;gap:16px;overflow-x:auto;padding:10px 14px 0;border-bottom:1px solid #f1f2f4;scrollbar-width:none}
+.cats button{flex:none;padding:0 0 9px;font-size:14px;color:var(--sub);border-bottom:2px solid transparent;font-weight:500}
+.cats button.on{color:var(--ink);border-color:var(--ink);font-weight:700}
+.feed{padding:10px 12px 90px;display:grid;gap:10px}
+.ev{border:1px solid var(--line);border-radius:12px;padding:12px;cursor:pointer;background:#fff}
+.ev .hd{display:flex;gap:10px;align-items:flex-start}
+.ic{width:38px;height:38px;border-radius:8px;flex:none;display:grid;place-items:center;color:#fff;font-weight:700;font-size:15px}
+.ev .tt{flex:1;font-weight:600;font-size:14.5px;line-height:1.35}
+.gauge{flex:none;text-align:center;width:58px}
+.gauge b{display:block;font-size:14px;margin-top:-14px}
+.gauge small{font-size:10.5px;color:var(--sub)}
+.yn{display:flex;gap:8px;margin-top:10px}
+.yn button{flex:1;border-radius:8px;padding:8px 0;font-weight:600;font-size:13.5px}
+.by{background:var(--yes2);color:var(--yes)}.bn{background:var(--no2);color:var(--no)}
+.by:hover{background:var(--yes);color:#fff}.bn:hover{background:var(--no);color:#fff}
+.mo{display:flex;align-items:center;gap:8px;font-size:13.5px;margin-top:8px}
+.mo .n{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mo .p{font-weight:700;width:40px;text-align:right}
+.mo button{font-size:12px;font-weight:600;border-radius:6px;padding:3px 9px}
+.ft{display:flex;justify-content:space-between;color:var(--sub);font-size:12px;margin-top:10px}
+.live{display:inline-flex;align-items:center;gap:4px;color:var(--no);font-weight:600}
+.live::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--no);animation:bl 1.2s infinite}
+@keyframes bl{50%{opacity:.2}}
+.tabbar{position:absolute;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--line);display:flex;padding:6px 0 18px;z-index:3}
+.tabbar button{flex:1;font-size:11.5px;color:var(--sub);display:flex;flex-direction:column;align-items:center;gap:2px}
+.tabbar button i{width:20px;height:20px;border-radius:5px;border:2px solid currentColor;display:block}
+.tabbar button.on{color:var(--ink);font-weight:600}
+.dot{position:relative}.dot::after{content:"";position:absolute;top:-2px;right:-4px;width:7px;height:7px;border-radius:50%;background:var(--no)}
+.pd{padding:12px 14px 110px}
+.pd h2{font-size:19px;line-height:1.3;margin:10px 0 4px}
+.meta{font-size:12px;color:var(--sub)}
+.big{font-size:28px;font-weight:800;margin-top:8px}
+.big small{font-size:14px;font-weight:600;margin-left:6px}
+.up{color:var(--yes)!important}.dn{color:var(--no)!important}
+.chart{width:100%;height:160px;display:block;margin:8px 0 4px}
+.lg{display:flex;flex-wrap:wrap;gap:10px;font-size:12px;color:var(--sub)}
+.lg i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:4px}
+.rng{display:flex;gap:4px;margin:4px 0 8px}
+.rng span{font-size:12px;padding:2px 8px;border-radius:6px;color:var(--sub)}
+.rng span.on{background:#f1f5f9;color:var(--ink);font-weight:600}
+.sec{font-weight:700;font-size:15px;margin:18px 0 8px}
+.orow{display:flex;align-items:center;gap:8px;padding:10px 0;border-bottom:1px solid #f1f2f4}
+.orow .n{flex:1;font-size:14px;font-weight:500}
+.orow .p{font-weight:800;font-size:16px;width:50px;text-align:right}
+.orow button{border-radius:8px;padding:6px 10px;font-size:12.5px;font-weight:600}
+.rule{font-size:12.5px;color:#475569;background:#f8fafc;border-radius:10px;padding:10px 12px;line-height:1.7}
+.kv{display:flex;justify-content:space-between;font-size:13px;padding:4px 0;color:var(--sub)}
+.kv b{color:var(--ink);font-weight:500;text-align:right}
+.bbar{position:absolute;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--line);display:flex;gap:8px;padding:10px 14px 22px;z-index:3}
+.bbar button{flex:1;border-radius:10px;padding:11px 0;font-weight:700;font-size:15px}
+.bbar .by{background:var(--yes);color:#fff}.bbar .bn{background:var(--no);color:#fff}
+.mypos{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-top:6px;font-size:13px}
+.mypos .r{display:flex;justify-content:space-between;align-items:center}
+.mypos button{border:1px solid var(--line);border-radius:6px;padding:3px 12px;font-size:12.5px}
+.grp{background:var(--bl2);border-radius:10px;padding:10px 12px;font-size:12.5px;margin-top:12px}
+.grp .bar{display:flex;height:8px;border-radius:4px;overflow:hidden;margin:6px 0}
+/* 半屏 */
+.mask{position:absolute;inset:0;background:rgba(15,23,42,.45);z-index:8}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:#fff;border-radius:16px 16px 0 0;z-index:9;max-height:90%;display:flex;flex-direction:column;animation:su .22s}
+@keyframes su{from{transform:translateY(100%)}}
+.sh{display:flex;align-items:center;padding:14px 16px 6px}
+.sh .t{flex:1;font-weight:700;font-size:16px}
+.sh .x{font-size:22px;color:#94a3b8;width:28px;text-align:right}
+.sbd{overflow:auto;padding:0 16px 22px}
+.tf .ev-t{font-size:13px;color:var(--sub);margin-bottom:8px}
+.seg{display:flex;border-bottom:1px solid var(--line);margin-bottom:12px}
+.seg button{padding:8px 0;margin-right:18px;font-weight:600;color:var(--sub);border-bottom:2px solid transparent}
+.seg button.on{color:var(--ink);border-color:var(--ink)}
+.seg button:disabled{opacity:.35;cursor:default}
+.ocs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.ocs button{flex:1 1 40%;border-radius:8px;padding:9px 10px;font-weight:600;background:#f1f5f9;color:#475569;display:flex;justify-content:space-between}
+.ocs.many button{flex-basis:100%}
+.ocs button.on.y{background:var(--yes);color:#fff}.ocs button.on.n{background:var(--no);color:#fff}.ocs button.on.m{background:var(--bl);color:#fff}
+.amt{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);padding:6px 0 10px}
+.amt span{font-weight:600}
+.amt input{border:0;outline:0;text-align:right;font-size:28px;font-weight:800;width:60%;background:transparent}
+.chips{display:flex;gap:6px;margin:10px 0}
+.chips button{flex:1;border:1px solid var(--line);border-radius:8px;padding:5px 0;font-size:12.5px;font-weight:600}
+.win{display:flex;justify-content:space-between;align-items:center;margin:10px 0 4px}
+.win b{font-size:24px;color:var(--yes)}
+.sw{display:flex;justify-content:space-between;align-items:center;margin:10px 0;font-size:13px}
+.tg{width:40px;height:24px;border-radius:12px;background:#cbd5e1;position:relative;flex:none}
+.tg::after{content:"";position:absolute;width:20px;height:20px;border-radius:50%;background:#fff;top:2px;left:2px;transition:.2s}
+.tg.on{background:var(--bl)}.tg.on::after{left:18px}
+.cta{width:100%;background:var(--bl);color:#fff;border-radius:10px;height:46px;font-size:15px;font-weight:700;margin-top:8px}
+.cta:disabled{background:#cbd5e1}
+.note{font-size:11.5px;color:#94a3b8;margin-top:8px;line-height:1.5}
+.toast{position:absolute;left:50%;top:44%;transform:translate(-50%,-50%);background:rgba(15,23,42,.85);color:#fff;padding:10px 16px;border-radius:10px;font-size:13px;z-index:20;max-width:260px;text-align:center;pointer-events:none;opacity:0;transition:.2s}
+.toast.on{opacity:1}
+.sum{background:#0f172a;color:#fff;border-radius:14px;padding:14px;margin:10px 0}
+.sum .v{font-size:26px;font-weight:800}
+.sum .g{display:flex;justify-content:space-between;font-size:12px;color:#cbd5e1;margin-top:6px}
+.pos{border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:10px}
+.pos .tt{font-weight:600;font-size:13.5px}
+.pos .gr{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin:8px 0;font-size:11.5px;color:var(--sub)}
+.pos .gr b{display:block;color:var(--ink);font-size:13.5px}
+.pos .bt{display:flex;gap:6px}
+.pos .bt button{flex:1;border:1px solid var(--line);border-radius:8px;padding:6px 0;font-size:12.5px;font-weight:600}
+.tag{display:inline-block;white-space:nowrap;font-size:11px;font-weight:600;border-radius:4px;padding:0 6px}
+.t-y{background:var(--yes2);color:var(--yes)}.t-n{background:var(--no2);color:var(--no)}.t-b{background:var(--bl2);color:var(--bl)}.t-g{background:#f1f5f9;color:#64748b}.t-o{background:#fff7ed;color:#c2410c}
+.li{display:flex;gap:10px;padding:12px 0;border-bottom:1px solid #f1f2f4;cursor:pointer;align-items:center}
+.li .l{flex:1}.li .l .tt{font-weight:600;font-size:13.5px;line-height:1.4}.li .l .ss{font-size:11.5px;color:var(--sub);margin-top:2px}
+.li .r{text-align:right;flex:none;font-size:13px}
+.tl{border-left:2px solid #e2e8f0;margin:8px 0 0 6px;padding-left:14px}
+.tl div{position:relative;padding:3px 0 10px;font-size:12.5px}
+.tl div::before{content:"";position:absolute;left:-20px;top:8px;width:10px;height:10px;border-radius:50%;background:#e2e8f0}
+.tl div.ok::before{background:var(--bl)}
+.tl small{color:#94a3b8;display:block}
+/* IM */
+.imh{background:#ededed;display:flex;align-items:center;padding:8px 12px;gap:8px;border-bottom:1px solid #ddd}
+.imh .t{flex:1;text-align:center;font-weight:600;font-size:16px}
+.imh .t small{font-weight:400;color:#888;font-size:12px}
+.chat{flex:1;overflow:auto;background:#ededed;padding:6px 10px 12px}
+.m{display:flex;gap:8px;margin:12px 0;align-items:flex-start}
+.m.me{flex-direction:row-reverse}
+.av{width:36px;height:36px;border-radius:6px;flex:none;display:grid;place-items:center;color:#fff;font-size:13px;font-weight:600}
+.mb{max-width:262px}
+.nm{font-size:11px;color:#8a8a8a;margin:0 2px 3px}
+.m.me .nm{text-align:right}
+.bub{background:#fff;border-radius:6px;padding:8px 10px;font-size:14px}
+.m.me .bub{background:#95ec69}
+.sys{text-align:center;font-size:11.5px;color:#999;margin:10px 20px}
+.imc{background:#fff;border-radius:8px;width:250px;overflow:hidden;cursor:pointer}
+.imc .b{padding:10px}
+.imc .src{border-top:1px solid #f0f0f0;padding:5px 10px;font-size:11px;color:#999;display:flex;align-items:center;gap:5px}
+.imc .src i{width:12px;height:12px;border-radius:3px;background:var(--bl);display:inline-block}
+.ibar{background:#f6f6f6;border-top:1px solid #ddd;display:flex;align-items:center;gap:8px;padding:8px 10px 18px}
+.ibar .in{flex:1;background:#fff;border-radius:6px;height:34px}
+.ibar .plus{width:30px;height:30px;border-radius:50%;border:1.5px solid #555;font-size:20px;line-height:26px;text-align:center}
+.pp{background:#f6f6f6;padding:14px 16px 22px;display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
+.pp button{display:flex;flex-direction:column;align-items:center;gap:6px;font-size:12px;color:#555}
+.pp i{width:54px;height:54px;border-radius:12px;background:#fff;display:grid;place-items:center;font-style:normal;font-size:13px;font-weight:600;color:#666}
+.pp .hl i{background:var(--bl);color:#fff}
+.wv{background:#ededed;display:flex;align-items:center;padding:8px 12px;border-bottom:1px solid #ddd;font-size:15px}
+.wv .x{font-size:20px;width:30px}
+.wv .t{flex:1;text-align:center;font-weight:600}
+.wv .dots{width:30px;text-align:right;letter-spacing:1px}
+</style>
+
+<style>
+/* ---- B 端 ---- */
+.desk{width:1040px;height:760px;background:#f5f6f8;border-radius:10px;overflow:hidden;box-shadow:0 20px 50px rgba(0,0,0,.15);display:grid;grid-template-columns:200px minmax(0,1fr);transform-origin:0 0;border:1px solid #d9dde3}
+.deskwrap{flex:none;overflow:hidden}
+.bside{background:#0f172a;color:#cbd5e1;padding:14px 0}
+.bside .lo{color:#fff;font-weight:700;padding:0 16px 14px;font-size:15px}
+.bside .lo small{display:block;color:#7c8799;font-weight:400;font-size:11.5px}
+.bside button{display:block;width:100%;text-align:left;padding:10px 18px;font-size:13.5px;color:#cbd5e1}
+.bside button.on{background:#1e293b;color:#fff;border-left:3px solid var(--bl);padding-left:15px}
+.bmain{overflow:auto;padding:18px 22px}
+.bmain h2{font-size:19px;margin:0 0 4px}
+.bmain .lead{color:var(--sub);font-size:13px;margin:0 0 14px}
+.kpis{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-bottom:14px}
+.kpi{background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px 14px}
+.kpi small{color:var(--sub);font-size:12px}
+.kpi b{display:block;font-size:20px}
+.flt{display:flex;gap:8px;align-items:center;margin-bottom:10px;flex-wrap:wrap}
+.flt button{border:1px solid var(--line);background:#fff;border-radius:6px;padding:4px 12px;font-size:12.5px}
+.flt button.on{border-color:var(--bl);color:var(--bl);background:var(--bl2)}
+.bt{width:100%;border-collapse:collapse;background:#fff;border:1px solid var(--line);border-radius:8px;overflow:hidden;font-size:12.5px}
+.bt th{background:#f8fafc;text-align:left;font-weight:600;color:#475569;padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+.bt td{padding:8px 10px;border-bottom:1px solid #f1f3f5;vertical-align:middle}
+.bt tr:last-child td{border-bottom:0}
+.bt td:first-child{min-width:200px}.bt td:nth-child(3){min-width:120px}
+.bt .src{color:var(--sub);font-size:11.5px}
+.lnk{color:var(--bl);font-weight:600;margin-right:10px;font-size:12.5px}
+.lnk.red{color:var(--no)}
+.lnk:disabled{color:#94a3b8;cursor:default}
+.warn{color:#c2410c;font-size:11.5px}
+.form{background:#fff;border:1px solid var(--line);border-radius:10px;padding:16px 20px;display:grid;grid-template-columns:120px minmax(0,1fr);gap:12px 16px;align-items:center;max-width:860px}
+.form label{color:#475569;font-size:13px;text-align:right}
+.form input,.form select,.form textarea{border:1px solid #d5dae1;border-radius:6px;padding:6px 10px;font-size:13px;width:100%;background:#fff}
+.form textarea{height:70px;resize:vertical}
+.form .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.form .row input{width:120px}
+.form .hint{font-size:12px;color:var(--sub)}
+.btns{display:flex;gap:10px;margin-top:14px;max-width:860px;justify-content:flex-end}
+.btns button{border-radius:6px;padding:8px 18px;font-weight:600;border:1px solid var(--line);background:#fff}
+.btns .pri{background:var(--bl);color:#fff;border-color:var(--bl)}
+.srcbox{background:#f8fafc;border:1px dashed #cbd5e1;border-radius:8px;padding:10px 14px;font-size:12.5px;color:#475569;max-width:860px;margin-bottom:12px}
+</style>
+
+<script>
+{
+/* ========== 工具 ========== */
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const money=v=>'¥'+(Math.round(v*100)/100).toLocaleString('zh-CN',{minimumFractionDigits:2,maximumFractionDigits:2});
+const vol=v=>v>=1e4?'¥'+(v/1e4).toFixed(1)+'万':'¥'+Math.round(v).toLocaleString();
+const pct=p=>Math.round(p*100)+'%';
+const pad=n=>String(n).padStart(2,'0');
+const fmtT=t=>{const d=new Date(t);return `${d.getMonth()+1}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`};
+const fmtD=t=>{const d=new Date(t);return `${d.getMonth()+1}月${d.getDate()}日 ${pad(d.getHours())}:${pad(d.getMinutes())}`};
+const rnd=(a,b)=>a+Math.random()*(b-a);
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+const H=3600e3,D=24*H,FEE=0.01,ROUND_MS=180e3;
+const now=Date.now();
+const COLORS=['#1652f0','#f59e0b','#1f9d55','#8b5cf6','#e0412b','#0891b2'];
+const CATC={'加密':['币','#f59e0b'],'财经':['财','#0ea5e9'],'科技':['科','#6366f1'],'娱乐':['娱','#ec4899'],'天气':['天','#14b8a6'],'体育':['体','#16a34a'],'电竞':['竞','#7c3aed']};
+
+/* ========== 状态 ========== */
+const S={balance:5000,mk:{},orders:[],pos:{},settles:[],msgs:[],notices:[],seq:1000,msgSeq:1,btc:{px:65180,round:0},sim:true,
+ page:'h-home',h:{view:'home',p:{},cat:'热门'},w:{open:false,view:'home',p:{},cat:'热门',ctx:{}},im:{plus:false},
+ b:{view:'sync',p:{},flt:'待审核',oflt:'全部'},sheet:null,form:null,specTab:'spec',unread:0,pull:{on:true,every:30e3,th:.03,cap:20000,next:Date.now()+30e3,log:[]}};
+const ME={id:'u_8848',name:'我',c:'#1652f0'};
+const BOTS=[['u_1021','阿杰','#3b82f6'],['u_1033','老K','#8b5cf6'],['u_1045','小鱼','#06b6d4'],['u_1052','球王','#ef4444'],['u_1066','Lily','#ec4899'],['u_1071','大熊','#84cc16'],['u_1080','阿明','#f59e0b'],['u_1093','Coco','#14b8a6'],['u_1102','胖虎','#64748b'],['u_2210','用户 6612','#94a3b8'],['u_2231','用户 3907','#94a3b8'],['u_2257','用户 1185','#94a3b8']].map(([id,name,c])=>({id,name,c}));
+const BOT={id:'bot',name:'预测小助手',c:'#1652f0'};
+const GROUP={id:'G10086',name:'金刚球友会'};
+
+/* ========== LMSR ========== */
+function ex(m){const mx=Math.max(...m.q)/m.b;return m.q.map(x=>Math.exp(x/m.b-mx))}
+function probs(m){const e=ex(m),s=e.reduce((a,c)=>a+c,0);return e.map(x=>x/s)}
+function buyShares(m,i,A){const e=ex(m),T=e.reduce((a,c)=>a+c,0),ei=e.at(i);return m.b*Math.log((T*Math.exp(A/m.b)-(T-ei))/ei)}
+function sellReturn(m,i,s){const e=ex(m),T=e.reduce((a,c)=>a+c,0),ei=e.at(i);return m.b*Math.log(T/(T-ei+ei*Math.exp(-s/m.b)))}
+
+/* ========== 事件 ========== */
+function mkMarket(o){
+ const m=Object.assign({status:'open',result:null,srcResult:null,paused:false,gvol:0,n:0,src:'Polymarket',entries:['独立 H5','金刚通讯'],min:1,max:5000,posMax:20000},o);
+ m.q=o.p.map(p=>m.b*Math.log(p));m.srcP=o.p.slice();
+ let cur=o.p.slice();const pts=[];
+ for(let k=0;k<60;k++){pts.unshift(cur.slice());cur=cur.map(x=>Math.max(.01,x*(1+rnd(-.05,.05))));const s=cur.reduce((a,c)=>a+c,0);cur=cur.map(x=>x/s)}
+ m.hist=o.btc?[[Date.now(),o.p.slice()]]:pts.map((p,k)=>[now-(60-k)*H,p]);
+ S.mk[m.id]=m;return m;
+}
+const EVENTS=[
+ {id:'fed-jan',cat:'财经',sub:'美联储',title:'美联储 1 月议息会议决定？',outcomes:['加息 25 个基点','维持不变','降息 25 个基点'],p:[.78,.2,.02],b:6000,close:now+38*D,srcVol:'$16M',slug:'fed-decision-in-january',source:'美联储 FOMC 会后声明',rule:'以 FOMC 1 月会议结束后公布的联邦基金目标利率区间变化为准；加息 50 个基点及以上归入「加息 25 个基点」。'},
+ {id:'epl-ars-che',cat:'体育',sub:'足球赛前',title:'英超：阿森纳 对 切尔西，谁赢？',outcomes:['阿森纳胜','平局','切尔西胜'],p:[.52,.26,.22],b:4000,close:now+1*D+6*H,srcVol:'$3M',slug:'epl-ars-che',source:'英超官方比赛结果',rule:'以常规 90 分钟（含补时）比分为准，不含加时和点球。仅赛前预测，开赛即封盘。比赛延期超过 48 小时或取消则全部退款。'},
+ {id:'avengers-ow',cat:'娱乐',sub:'票房',title:'《复仇者联盟：末日》北美首映周末票房？',outcomes:['4 亿美元以上','3.6 亿–4 亿美元','3.6 亿美元以下'],p:[.54,.4,.06],b:4000,close:now+3*H,srcVol:'$1M',slug:'avengers-doomsday-opening-weekend',source:'Box Office Mojo 首映周末北美票房',rule:'以首映周末结束后第一个工作日 Box Office Mojo 公布的实际数字为准。'},
+ {id:'btc-day',cat:'加密',sub:'每日',title:'BTC 今晚 24:00 高于 $65,000？',outcomes:['是','否'],p:[.58,.42],b:3000,close:new Date(new Date().setHours(23,59,0,0)).getTime(),srcVol:'$1M',slug:'bitcoin-above-on-date',source:'Binance BTC/USDT 1 分钟 K 线收盘价',rule:'以北京时间当日 23:59 这根 1 分钟 K 线收盘价为准。'},
+ {id:'nba-lal-gsw',cat:'体育',sub:'篮球赛前',title:'NBA：湖人 对 勇士，谁赢？',outcomes:['湖人','勇士'],p:[.47,.53],b:3000,close:now+10*H,srcVol:'$400K',slug:'nba-lal-gsw',source:'NBA 官方比赛结果',rule:'以含加时的最终比分为准。仅赛前预测，开赛即封盘。'},
+ {id:'epl-ou',cat:'体育',sub:'足球赛前',title:'英超：阿森纳 对 切尔西，总进球大于 2.5？',outcomes:['是','否'],p:[.55,.45],b:3000,close:now+1*D+6*H,srcVol:'$600K',slug:'epl-ars-che-total',source:'英超官方比赛结果',rule:'以常规 90 分钟（含补时）两队总进球数为准。仅赛前预测，开赛即封盘。'},
+ {id:'ai-best',cat:'科技',sub:'AI',title:'2026 年底谁拥有最强 AI 模型？',outcomes:['OpenAI','Anthropic','Google','其他'],p:[.62,.18,.16,.04],b:5000,close:now+10*D,srcVol:'$7M',slug:'best-ai-model-end-of-2026',source:'LMArena 文本排行榜',rule:'以北京时间 2027 年 1 月 1 日 12:00 LMArena 文本排行榜第一名模型所属公司为准。'},
+ {id:'sh-temp',cat:'天气',sub:'城市气温',title:'上海明天最高气温？',outcomes:['8°C 及以下','9°C','10°C','11°C','12°C 及以上'],p:[.12,.27,.33,.19,.09],b:2000,close:now+20*H,srcVol:'$8K',slug:'highest-temperature-in-shanghai',source:'Wunderground 浦东国际机场站（ZSPD）',rule:'以该站当日（北京时间）记录的最高气温整数摄氏度为准。'},
+ {id:'cs2-heroic',cat:'电竞',sub:'CS2 赛前',title:'CS2：Heroic 对 PURE，谁赢？',outcomes:['Heroic','PURE'],p:[.82,.18],b:2500,close:now+5*H,srcVol:'$50K',slug:'cs2-heroic-pure',source:'HLTV 官方比赛结果',rule:'仅赛前预测，开赛即封盘。比赛取消或一方弃权则全部退款。'},
+ {id:'ucl-winner',cat:'体育',sub:'冠军',title:'2026–27 赛季欧冠冠军？',outcomes:['阿森纳','拜仁','巴萨','皇马','巴黎','其他'],p:[.19,.15,.14,.13,.11,.28],b:6000,close:now+150*D,srcVol:'$40M',slug:'uefa-champions-league-winner',source:'欧足联官方',rule:'以欧冠决赛最终结果为准（含加时与点球）。'},
+ {id:'oscar-odyssey',cat:'娱乐',sub:'奖项',title:'《奥德赛》会拿下 2027 奥斯卡最佳影片吗？',outcomes:['是','否'],p:[.42,.58],b:4000,close:now+75*D,srcVol:'$2M',slug:'oscars-2027-best-picture',source:'奥斯卡颁奖典礼官方公布',rule:'以第 99 届奥斯卡颁奖典礼现场公布的最佳影片为准。'}
+];
+EVENTS.forEach(mkMarket);
+function newBtcRound(){
+ S.btc.round++;const id='btc15-'+S.btc.round;
+ const m=mkMarket({id,cat:'加密',sub:'15 分钟',title:`BTC 15 分钟涨跌 · 第 ${S.btc.round} 轮`,outcomes:['涨','跌'],p:[.5,.5],b:2500,close:Date.now()+ROUND_MS,srcVol:'$12M',slug:'btc-updown-15m',source:'Chainlink BTC/USD 数据流',rule:'本轮结束价 ≥ 开始价判为「涨」，否则为「跌」。分钟级事件按源平台结果自动结算，不经人工复核。演示中 15 分钟压缩为 3 分钟。',btc:true});
+ m.open=Math.round(S.btc.px);S.btc.cur=id;return m;
+}
+
+/* 同步池（模拟 Polymarket 拉取结果） */
+const SYNC=[
+ {id:'s01',slug:'eth-above-2000-dec-31',src:'Will Ethereum be above $2,000 on December 31?',tag:'Crypto',outs:['Yes','No'],p:[.47,.53],vol:'$2.1M',end:now+10*D,status:'待审核',sug:{cat:'加密',sub:'每日',title:'ETH 12 月 31 日收盘高于 $2,000？',outs:['是','否'],source:'Binance ETH/USDT 1 分钟 K 线收盘价',rule:'以北京时间 12 月 31 日 23:59 这根 1 分钟 K 线收盘价为准。',b:3000}},
+ {id:'s02',slug:'la-liga-rma-bar',src:'La Liga: Real Madrid vs. Barcelona',tag:'Sports / Soccer',outs:['Real Madrid','Draw','Barcelona'],p:[.41,.25,.34],vol:'$5.4M',end:now+4*D,status:'待审核',sug:{cat:'体育',sub:'足球赛前',title:'西甲：皇马 对 巴萨，谁赢？',outs:['皇马胜','平局','巴萨胜'],source:'西甲官方比赛结果',rule:'以常规 90 分钟（含补时）比分为准。仅赛前预测，开赛即封盘。',b:5000}},
+ {id:'s03',slug:'highest-temperature-in-hong-kong',src:'Highest temperature in Hong Kong tomorrow?',tag:'Weather',outs:['≤17°C','18°C','19°C','≥20°C'],p:[.18,.34,.31,.17],vol:'$12K',end:now+20*H,status:'待审核',sug:{cat:'天气',sub:'城市气温',title:'香港明天最高气温？',outs:['17°C 及以下','18°C','19°C','20°C 及以上'],source:'香港天文台',rule:'以香港天文台公布的当日最高气温整数摄氏度为准。',b:2000}},
+ {id:'s04',slug:'dota2-spirit-tundra',src:'Dota 2: Team Spirit vs Tundra (BO3)',tag:'Esports',outs:['Team Spirit','Tundra'],p:[.61,.39],vol:'$90K',end:now+7*H,status:'待审核',sug:{cat:'电竞',sub:'Dota 2 赛前',title:'Dota 2：Spirit 对 Tundra，谁赢？',outs:['Spirit','Tundra'],source:'官方赛事结果',rule:'BO3 最终胜方为准。仅赛前预测，开赛即封盘。',b:2500}},
+ {id:'s05',slug:'nba-lakers-warriors-live',src:'NBA: Lakers vs Warriors — Live',tag:'Sports / Live',outs:['Lakers','Warriors'],p:[.44,.56],vol:'$380K',end:now+2*H,status:'待审核',block:'命中屏蔽：比赛进行中（滚盘）'},
+ {id:'s06',slug:'presidential-election-winner-2028',src:'Presidential Election Winner 2028',tag:'Politics',outs:['…'],p:[1],vol:'$757M',end:now+700*D,status:'待审核',block:'命中屏蔽分类：政治'},
+ {id:'s07',slug:'taylor-swift-pregnant-2027',src:'Taylor Swift pregnant before 2027?',tag:'Culture / Celebrities',outs:['Yes','No'],p:[.3,.7],vol:'$2M',end:now+10*D,status:'待审核',block:'命中屏蔽题材：名人私生活'},
+ ...EVENTS.map((e,k)=>({id:'s'+(20+k),slug:e.slug,src:e.slug.replace(/-/g,' '),tag:e.cat,outs:e.outcomes,p:e.p,vol:e.srcVol,end:e.close,status:'已上架',mid:e.id}))
+];
+
+/* ========== 交易 ========== */
+function oid(){return 'PM'+new Date().toISOString().slice(2,10).replace(/-/g,'')+(++S.seq)}
+function quote(m,i,side,val,hold){
+ if(side==='买入'){const fee=val*FEE,s=buyShares(m,i,val-fee);const mm={b:m.b,q:m.q.slice()};mm.q[i]+=s;return {fee,shares:s,avg:(val-fee)/s,pa:probs(mm).at(i),win:s}}
+ const s=Math.min(val,hold||val),r=sellReturn(m,i,s),fee=r*FEE;return {fee,shares:s,avg:r/s,get:r-fee}
+}
+function trade(user,m,i,side,val,ctx){
+ if(m.status!=='open'||m.paused||!(val>0))return null;
+ const pb=probs(m).at(i);let shares,amount,fee;
+ if(side==='买入'){fee=val*FEE;shares=buyShares(m,i,val-fee);amount=val;m.q[i]+=shares}
+ else{const r=sellReturn(m,i,val);m.q[i]-=val;shares=val;fee=r*FEE;amount=r-fee}
+ const o={order_id:oid(),user_id:user.id,user_name:user.name,entry:ctx.entry,channel:ctx.channel,group_id:ctx.group||'',ref_msg_id:ctx.ref||'',event_id:m.id,event_title:m.title,outcome:m.outcomes.at(i),oi:i,side,amount:+amount.toFixed(2),fee:+fee.toFixed(2),shares:+shares.toFixed(2),avg_price:+((side==='买入'?val-fee:amount+fee)/shares).toFixed(4),price_before:+pb.toFixed(4),price_after:+probs(m).at(i).toFixed(4),result:'待结算',payout:0,created_at:Date.now(),settled_at:null};
+ S.orders.unshift(o);m.n++;m.gvol+=side==='买入'?val:amount;
+ m.hist.push([Date.now(),probs(m)]);if(m.hist.length>240)m.hist.shift();
+ if(user===ME){
+  const k=m.id+'|'+i;const p=S.pos[k]||(S.pos[k]={mid:m.id,oi:i,shares:0,cost:0,realized:0,payout:0,status:'持有中'});
+  if(side==='买入'){S.balance-=val;p.shares+=shares;p.cost+=val;p.status='持有中'}
+  else{const avg=p.cost/p.shares;p.cost-=avg*shares;p.shares-=shares;S.balance+=amount;p.realized+=amount-avg*shares;if(p.shares<0.01){p.shares=0;p.cost=0;p.status='已卖出'}}
+ }
+ return o;
+}
+function botPick(m){const P=probs(m);if(Math.random()<.6){let bi=0,bd=-9;P.forEach((p,i)=>{const d=m.srcP.at(i)-p;if(d>bd){bd=d;bi=i}});return bi}let r=Math.random();for(let k=0;k<P.length;k++){r-=P.at(k);if(r<=0)return k}return 0}
+function netByUser(m){const net={};S.orders.filter(o=>o.event_id===m.id).forEach(o=>{const k=o.user_id+'|'+o.oi;net[k]=(net[k]||0)+(o.side==='买入'?o.shares:-o.shares)});return net}
+function exposure(m){const sh=m.outcomes.map(()=>0);let cash=0,fee=0;S.orders.filter(o=>o.event_id===m.id).forEach(o=>{fee+=o.fee;if(o.side==='买入'){sh[o.oi]+=o.shares;cash+=o.amount}else{sh[o.oi]-=o.shares;cash-=o.amount}});const pnl=sh.map(s=>cash-s);return {sh,cash,fee,pnl,worst:Math.min(...pnl)}}
+function settle(m,ri,by){
+ if(m.status==='resolved'||m.status==='void')return;
+ m.status='resolved';m.result=ri;const t=Date.now();const net=netByUser(m);let total=0,win=new Set(),my=0;
+ Object.entries(net).forEach(([k,s])=>{const [u,oi]=k.split('|');if(+oi===ri&&s>0.01){total+=s;win.add(u);if(u===ME.id)my+=s}});
+ S.orders.filter(o=>o.event_id===m.id).forEach(o=>{o.settled_at=t;if(o.side==='卖出')o.result='已卖出离场';else{o.result=o.oi===ri?'猜中':'未猜中';o.payout=o.oi===ri?o.shares:0}});
+ Object.values(S.pos).filter(p=>p.mid===m.id&&p.shares>0).forEach(p=>{if(p.oi===ri){S.balance+=p.shares;p.payout=p.shares;p.realized+=p.shares-p.cost;p.status='已结算·猜中'}else{p.realized-=p.cost;p.status='已结算·未中'}p.cost=0;p.shares=0});
+ const ex=exposure(m);
+ const rec={settle_id:'ST'+(++S.seq),event_id:m.id,event_title:m.title,result:m.outcomes.at(ri),source:m.source,by:by||'自动',resolved_at:t,winners:win.size,total_payout:+total.toFixed(2),platform_pnl:+ex.pnl.at(ri).toFixed(2),my_payout:+my.toFixed(2)};
+ S.settles.unshift(rec);
+ const myHad=S.orders.some(o=>o.event_id===m.id&&o.user_id===ME.id);
+ if(myHad){S.notices.unshift({t,mid:m.id,text:my>0?`猜中「${m.outcomes.at(ri)}」，${money(my)} 已到账`:`结果为「${m.outcomes.at(ri)}」，本次未猜中`,win:my>0});S.unread++;if(my>0)toast('猜中啦，'+money(my)+' 已到账')}
+ pushMsg({type:'settle',user:BOT,mid:m.id,rec});
+ return rec;
+}
+function voidMarket(m){
+ if(m.status==='resolved'||m.status==='void')return;m.status='void';const t=Date.now();
+ Object.values(S.pos).filter(p=>p.mid===m.id&&p.shares>0).forEach(p=>{S.balance+=p.cost;p.payout=p.cost;p.status='已作废·已退款';p.shares=0;p.cost=0});
+ S.orders.filter(o=>o.event_id===m.id).forEach(o=>{o.result='已退款';o.settled_at=t});
+ S.settles.unshift({settle_id:'ST'+(++S.seq),event_id:m.id,event_title:m.title,result:'作废退款',source:m.source,by:'运营',resolved_at:t,winners:0,total_payout:0,platform_pnl:0,my_payout:0});
+ if(S.orders.some(o=>o.event_id===m.id&&o.user_id===ME.id)){S.notices.unshift({t,mid:m.id,text:'事件作废，持仓成本已原路退回',win:false});S.unread++}
+}
+
+/* ========== 通用渲染件 ========== */
+function cd(m){
+ if(m.status==='resolved')return '已结算';if(m.status==='void')return '已作废';if(m.status==='closed')return '已封盘';if(m.paused)return '已暂停';
+ const d=m.close-Date.now();if(d<=0)return '已封盘';
+ if(d<H)return '剩 '+pad(Math.floor(d/60e3))+':'+pad(Math.floor(d%60e3/1e3));
+ if(d<D)return Math.floor(d/H)+' 小时后封盘';return Math.floor(d/D)+' 天后封盘';
+}
+function icon(m,size){const [t,c]=CATC[m.cat]||['?','#64748b'];return `<div class="ic" style="background:${c}${size?`;width:${size}px;height:${size}px`:''}">${t}</div>`}
+function gauge(p,id){const col=p>=.5?'var(--yes)':'var(--no)';return `<div class="gauge"><svg viewBox="0 0 64 36" width="58"><path d="M6 32 A26 26 0 0 1 58 32" stroke="#e5e7eb" stroke-width="6" fill="none" stroke-linecap="round"/><path d="M6 32 A26 26 0 0 1 58 32" stroke="${col}" stroke-width="6" fill="none" stroke-linecap="round" pathLength="100" stroke-dasharray="${Math.round(p*100)} 100" data-gp="${id}"/></svg><b data-mp="${id}">${pct(p)}</b><small>概率</small></div>`}
+const isBin=m=>m.outcomes.length===2;
+const ync=(m,i)=>isBin(m)?(i?'bn':'by'):'by';
+function evCard(m,ctx){
+ const P=probs(m);const open=m.status==='open'&&!m.paused;
+ let body='';
+ if(isBin(m))body=`<div class="hd">${icon(m)}<div class="tt">${esc(m.title)}</div>${gauge(P[0],m.id+'|0')}</div><div class="yn"><button class="by" data-a="buy" data-m="${m.id}" data-o="0" ${open?'':'disabled'}>买${esc(m.outcomes[0])}</button><button class="bn" data-a="buy" data-m="${m.id}" data-o="1" ${open?'':'disabled'}>买${esc(m.outcomes[1])}</button></div>`;
+ else{const idx=P.map((p,i)=>i).sort((a,b)=>P[b]-P[a]).slice(0,2);body=`<div class="hd">${icon(m)}<div class="tt">${esc(m.title)}</div></div>`+idx.map(i=>`<div class="mo"><span class="n">${esc(m.outcomes.at(i))}</span><span class="p" data-mp="${m.id}|${i}">${pct(P.at(i))}</span><button class="by" data-a="buy" data-m="${m.id}" data-o="${i}" ${open?'':'disabled'}>买入</button></div>`).join('')}
+ return `<div class="ev" data-a="detail" data-m="${m.id}">${body}<div class="ft"><span>${m.btc?'<span class="live">进行中</span>':vol(m.gvol)+' 交易量'}</span><span data-cd="${m.id}">${cd(m)}</span></div></div>`;
+}
+function chartSVG(m,W,Hh){
+ const h=m.hist;if(h.length<2)return `<svg class="chart" viewBox="0 0 ${W} ${Hh}"></svg>`;
+ const t0=h[0][0],t1=h.at(-1)[0];const x=t=>(t-t0)/((t1-t0)||1)*(W-36);const y=v=>8+(1-v)*(Hh-24);
+ let g=[0,.5,1].map(v=>`<line x1="0" x2="${W-36}" y1="${y(v)}" y2="${y(v)}" stroke="#eef0f3" stroke-dasharray="3 3"/><text x="${W-30}" y="${y(v)+4}" font-size="10" fill="#94a3b8">${v*100}%</text>`).join('');
+ const n=isBin(m)?1:Math.min(m.outcomes.length,4);
+ for(let i=0;i<n;i++)g+=`<polyline fill="none" stroke="${isBin(m)?'#1652f0':COLORS[i]}" stroke-width="2" stroke-linejoin="round" points="${h.map(([t,p])=>x(t).toFixed(1)+','+y(p.at(i)).toFixed(1)).join(' ')}"/>`;
+ return `<svg class="chart" viewBox="0 0 ${W} ${Hh}" preserveAspectRatio="none">${g}</svg>`;
+}
+let toastT;function toast(t){const e=$('#toast');if(!e)return;e.textContent=t;e.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>e.classList.remove('on'),1800)}
+
+/* ========== H5（独立或通讯 WebView 内） ========== */
+const CATS=['热门','加密','财经','科技','娱乐','天气','体育','电竞'];
+function app(){return S.page.startsWith('im')?S.w:S.h}
+function inIM(){return S.page.startsWith('im')}
+function h5Body(A){
+ const v=A.view;
+ if(v==='home'){
+  let list=Object.values(S.mk).filter(m=>m.status==='open'&&(!m.btc||m.id===S.btc.cur));
+  if(A.cat!=='热门')list=list.filter(m=>m.cat===A.cat);else list.sort((a,b)=>(b.btc?1e9:b.gvol)-(a.btc?1e9:a.gvol));
+  return `<div class="top"><div class="logo"><i></i>金刚预测</div><div class="sp"></div><span class="bal" data-a="tab" data-v="port">${money(S.balance)}</span></div><div class="srch">搜索事件</div><div class="cats">${CATS.map(c=>`<button class="${c===A.cat?'on':''}" data-a="cat" data-v="${c}">${c}</button>`).join('')}</div><div class="feed">${list.map(m=>evCard(m)).join('')||'<div class="note">暂无事件</div>'}</div>`;
+ }
+ if(v==='detail')return detailBody(A);
+ if(v==='port')return portBody(A);
+ if(v==='order')return orderBody(A);
+ if(v==='notice')return noticeBody(A);
+ return '';
+}
+function back(t){return `<div class="top"><button data-a="back" style="font-size:20px;width:24px">‹</button><div style="flex:1;font-weight:700;text-align:center">${t||''}</div><span style="width:24px"></span></div>`}
+function detailBody(A){
+ const m=S.mk[A.p.mid];const P=probs(m);const open=m.status==='open'&&!m.paused;
+ const p0=m.hist[0][1],chg=P[0]-p0.at(0);
+ const myp=Object.values(S.pos).filter(p=>p.mid===m.id&&p.shares>0);
+ const rec=S.orders.filter(o=>o.event_id===m.id).slice(0,5);
+ let top=`<div style="display:flex;gap:10px;align-items:center">${icon(m,44)}<div class="meta">${esc(m.cat)} · ${esc(m.sub)}<br>${vol(m.gvol)} 交易量 · 封盘 ${fmtD(m.close)}</div></div><h2>${esc(m.title)}</h2>`;
+ if(m.btc)top+=`<div class="meta">开盘价 $${m.open.toLocaleString()} · 现价 <b data-btc="${m.id}">$${Math.round(S.btc.px).toLocaleString()}</b> · <span data-cd="${m.id}">${cd(m)}</span></div>`;
+ if(m.status==='resolved')top+=`<div class="grp" style="background:#f1f5f9">已结算，结果：<b>${esc(m.outcomes.at(m.result))}</b></div>`;
+ if(m.status==='void')top+=`<div class="grp" style="background:#f1f5f9">事件已作废，持仓成本已退回</div>`;
+ const head=isBin(m)?`<div class="big" ><span data-mp="${m.id}|0">${pct(P[0])}</span> <span style="font-size:15px;font-weight:600;color:var(--sub)">${esc(m.outcomes[0])}概率</span><small class="${chg>=0?'up':'dn'}">${chg>=0?'▲':'▼'} ${Math.abs(Math.round(chg*100))}%</small></div>`:`<div class="lg" style="margin-top:10px">${m.outcomes.slice(0,4).map((o,i)=>`<span><i style="background:${COLORS[i]}"></i>${esc(o)} <b data-mp="${m.id}|${i}">${pct(P.at(i))}</b></span>`).join('')}</div>`;
+ const outs=isBin(m)?'':`<div class="sec">选项</div>`+m.outcomes.map((o,i)=>`<div class="orow"><span class="n">${esc(o)}</span><span class="p" data-mp="${m.id}|${i}">${pct(P.at(i))}</span>${open?`<button class="by" data-a="buy" data-m="${m.id}" data-o="${i}">买 ¥${P.at(i).toFixed(2)}</button>`:(m.result===i?'<span class="tag t-y">结果</span>':'')}</div>`).join('');
+ const mine=myp.length?`<div class="sec">我的持仓</div>`+myp.map(p=>{const pr=probs(m).at(p.oi),pl=p.shares*pr-p.cost;return `<div class="mypos"><div class="r"><span><span class="tag ${isBin(m)&&p.oi?'t-n':'t-y'}">${esc(m.outcomes.at(p.oi))}</span> ${p.shares.toFixed(2)} 份 · 均价 ${(p.cost/p.shares).toFixed(2)}</span>${open?`<button data-a="sell" data-m="${m.id}" data-o="${p.oi}">卖出</button>`:''}</div><div class="kv" style="padding:2px 0 0"><span>市值 ${money(p.shares*pr)}</span><b class="${pl>=0?'up':'dn'}">${pl>=0?'+':''}${money(pl)}</b></div></div>`}).join(''):'';
+ let grp='';
+ if(inIM()){const gs=S.orders.filter(o=>o.event_id===m.id&&o.group_id===GROUP.id&&o.side==='买入');const amt=m.outcomes.map((_,i)=>gs.filter(o=>o.oi===i).reduce((a,o)=>a+o.amount,0));const tot=amt.reduce((a,c)=>a+c,0)||1;grp=`<div class="grp"><b>${GROUP.name}</b> · ${new Set(gs.map(o=>o.user_id)).size} 位群友参与<div class="bar">${amt.map((a,i)=>`<i style="width:${a/tot*100}%;background:${COLORS[i%6]}"></i>`).join('')}</div>${m.outcomes.map((o,i)=>esc(o)+' '+Math.round(amt.at(i)/tot*100)+'%').join(' · ')}</div>`}
+ const recent=`<div class="sec">最近成交</div>`+(rec.map(o=>`<div class="kv"><span>${esc(o.user_id===ME.id?'我':o.user_name.startsWith('用户')?o.user_name:o.user_name.slice(0,1)+'**')} ${o.side} <b style="color:${isBin(m)&&o.oi?'var(--no)':'var(--yes)'}">${esc(o.outcome)}</b></span><b>${money(o.amount)} @${o.avg_price.toFixed(2)}</b></div>`).join('')||'<div class="note">暂无</div>');
+ const bbar=isBin(m)&&open?`<div class="bbar"><button class="by" data-a="buy" data-m="${m.id}" data-o="0">买${esc(m.outcomes[0])} ¥<span data-pr="${m.id}|0">${P[0].toFixed(2)}</span></button><button class="bn" data-a="buy" data-m="${m.id}" data-o="1">买${esc(m.outcomes[1])} ¥<span data-pr="${m.id}|1">${P[1].toFixed(2)}</span></button></div>`:'';
+ return `<div class="top"><button data-a="back" style="font-size:20px;width:24px">‹</button><div style="flex:1"></div><button data-a="share" data-m="${m.id}" style="font-size:13px;color:var(--bl);font-weight:600">分享</button></div><div class="pd">${top}${grp}${head}<div id="chartBox">${chartSVG(m,340,160)}</div><div class="rng"><span>1小时</span><span>6小时</span><span class="on">1天</span><span>全部</span></div>${outs}${mine}${recent}<div class="sec">规则与结算来源</div><div class="rule">${esc(m.rule)}<br><br>结算来源：${esc(m.source)}${m.btc?'':'<br>价格说明：本平台价格每 5 分钟参考外部市场校准一次，校准时概率可能跳变。'}</div></div>${bbar}`;
+}
+function portBody(A){
+ const tab=A.p.tab||'hold';
+ const holds=Object.values(S.pos).filter(x=>x.shares>0.01);let mv=0,cost=0;holds.forEach(x=>{mv+=x.shares*probs(S.mk[x.mid]).at(x.oi);cost+=x.cost});
+ const my=S.orders.filter(o=>o.user_id===ME.id);const done=Object.values(S.pos).filter(x=>/已结算|已作废/.test(x.status));
+ let b='';
+ if(tab==='hold')b=holds.map(x=>{const m=S.mk[x.mid];const pr=probs(m).at(x.oi);const pl=x.shares*pr-x.cost;const open=m.status==='open'&&!m.paused;return `<div class="pos"><div class="tt" data-a="detail" data-m="${m.id}" style="cursor:pointer">${esc(m.title)}</div><div style="font-size:12px;margin-top:4px"><span class="tag ${isBin(m)&&x.oi?'t-n':'t-y'}">${esc(m.outcomes.at(x.oi))}</span> <span class="meta">${cd(m)}</span></div><div class="gr"><span>份额<b>${x.shares.toFixed(2)}</b></span><span>均价 / 现价<b>${(x.cost/x.shares).toFixed(2)} / ${pr.toFixed(2)}</b></span><span>浮动盈亏<b class="${pl>=0?'up':'dn'}">${pl>=0?'+':''}${money(pl)}</b></span></div><div class="bt">${open?`<button data-a="sell" data-m="${m.id}" data-o="${x.oi}">卖出</button><button data-a="buy" data-m="${m.id}" data-o="${x.oi}">加仓</button>`:'<button disabled>已封盘，等待结算</button>'}</div></div>`}).join('')||'<div class="note">暂无持仓</div>';
+ if(tab==='orders')b=my.map(o=>`<div class="li" data-a="order" data-v="${o.order_id}"><div class="l"><div class="tt">${esc(o.event_title)}</div><div class="ss">${fmtT(o.created_at)} · ${esc(o.entry)} · ${esc(o.channel)}</div></div><div class="r"><b>${o.side} ${esc(o.outcome)}</b><br>${money(o.amount)}<br>${rtag(o.result)}</div></div>`).join('')||'<div class="note">暂无订单</div>';
+ if(tab==='done')b=done.map(x=>{const m=S.mk[x.mid];return `<div class="pos"><div class="tt">${esc(m.title)}</div><div class="meta" style="margin:4px 0">我的选择 ${esc(m.outcomes.at(x.oi))} · 结果 ${m.result!=null?esc(m.outcomes.at(m.result)):'作废'}</div><div class="gr"><span>派奖 / 退款<b>${money(x.payout||0)}</b></span><span>已实现盈亏<b class="${x.realized>=0?'up':'dn'}">${x.realized>=0?'+':''}${money(x.realized)}</b></span><span>状态<b>${esc(x.status.replace(/^已结算·/,''))}</b></span></div></div>`}).join('')||'<div class="note">暂无</div>';
+ return back('我的持仓')+`<div class="pd" style="padding-top:4px"><div class="sum"><div style="font-size:12px;color:#cbd5e1">持仓市值</div><div class="v">${money(mv)}</div><div class="g"><span>可用余额 ${money(S.balance)}</span><span>浮动盈亏 ${mv-cost>=0?'+':''}${money(mv-cost)}</span></div></div><div class="seg"><button class="${tab==='hold'?'on':''}" data-a="ptab" data-v="hold">持仓 ${holds.length}</button><button class="${tab==='orders'?'on':''}" data-a="ptab" data-v="orders">订单记录</button><button class="${tab==='done'?'on':''}" data-a="ptab" data-v="done">已结算</button></div>${b}</div>`;
+}
+function rtag(r){const c={'猜中':'t-y','未猜中':'t-n','待结算':'t-b','已退款':'t-o'}[r]||'t-g';return `<span class="tag ${c}">${esc(r)}</span>`}
+function orderBody(A){
+ const o=S.orders.find(x=>x.order_id===A.p.id);if(!o)return back('订单详情');const m=S.mk[o.event_id];
+ const rows=[['订单号',o.order_id],['事件',o.event_title],['方向',o.side+'「'+o.outcome+'」'],[o.side==='买入'?'投入金额':'到账金额',money(o.amount)],['手续费',money(o.fee)],['成交份额',o.shares.toFixed(2)+' 份'],['成交均价',o.avg_price.toFixed(4)],['成交前后概率',pct(o.price_before)+' → '+pct(o.price_after)],['入口',o.entry],['下单渠道',o.channel]].concat(o.group_id?[['来源群',GROUP.name]]:[]).concat([['下单时间',fmtT(o.created_at)],['结算结果',o.result],['派奖金额',money(o.payout)]]);
+ const closed=m.status!=='open';
+ return back('订单详情')+`<div class="pd" style="padding-top:6px">${rows.map(([k,v])=>`<div class="kv"><span>${k}</span><b style="max-width:210px">${esc(v)}</b></div>`).join('')}<div class="sec">订单进度</div><div class="tl"><div class="ok">下单成功<small>${fmtT(o.created_at)}</small></div><div class="ok">平台做市即时成交<small>${fmtT(o.created_at)}</small></div><div class="${closed?'ok':''}">事件封盘<small>${fmtD(m.close)}</small></div><div class="${/resolved|void/.test(m.status)?'ok':''}">${m.status==='void'?'作废退款':'结算派奖'}<small>${o.settled_at?fmtT(o.settled_at):'等待源平台结果与运营复核'}</small></div></div></div>`;
+}
+function noticeBody(A){
+ return `<div class="top"><div style="flex:1;font-weight:700;text-align:center">消息</div></div><div class="pd" style="padding-top:4px">`+(S.notices.map(n=>{const m=S.mk[n.mid];return `<div class="li" data-a="detail" data-m="${m.id}"><div class="ic" style="background:${n.win?'var(--yes)':'#94a3b8'};width:34px;height:34px;font-size:12px">${n.win?'中':'结'}</div><div class="l"><div class="tt">${esc(m.title)}</div><div class="ss">${esc(n.text)} · ${fmtT(n.t)}</div></div></div>`}).join('')||'<div class="note">暂无消息</div>')+'</div>';
+}
+function tabbar(A){const v=A.view;return `<div class="tabbar"><button class="${v==='home'||v==='detail'?'on':''}" data-a="tab" data-v="home"><i></i>首页</button><button class="${v==='notice'?'on':''} " data-a="tab" data-v="notice"><i class="${S.unread?'dot':''}"></i>消息</button><button class="${v==='port'||v==='order'?'on':''}" data-a="tab" data-v="port"><i></i>持仓</button></div>`}
+
+/* 交易表单（半屏） */
+function tradeForm(){
+ const f=S.form;const m=S.mk[f.mid];const P=probs(m);const i=f.oi;const k=m.id+'|'+i;const hold=S.pos[k]?S.pos[k].shares:0;
+ const open=m.status==='open'&&!m.paused;let calc='',ok=false;const v=+f.amt||0;
+ if(f.side==='买入'){ok=open&&v>=m.min&&v<=Math.min(S.balance,m.max);if(v>0){const q=quote(m,i,'买入',v);calc=`<div class="win"><span>猜中可得</span><b>${money(q.win)}</b></div><div class="kv"><span>预计份额</span><b>${q.shares.toFixed(2)} 份</b></div><div class="kv"><span>成交均价</span><b>¥${q.avg.toFixed(3)}</b></div><div class="kv"><span>价格影响</span><b>${pct(P.at(i))} → ${pct(q.pa)}</b></div><div class="kv"><span>手续费（1%）</span><b>${money(q.fee)}</b></div>`}}
+ else{const s=Math.min(v,hold);ok=open&&s>0.009;if(s>0){const q=quote(m,i,'卖出',s,hold);const avg=S.pos[k].cost/S.pos[k].shares;const pl=q.get-avg*s;calc=`<div class="win"><span>预计到账</span><b>${money(q.get)}</b></div><div class="kv"><span>持有</span><b>${hold.toFixed(2)} 份 · 均价 ${avg.toFixed(3)}</b></div><div class="kv"><span>卖出均价</span><b>¥${q.avg.toFixed(3)}</b></div><div class="kv"><span>手续费（1%）</span><b>${money(q.fee)}</b></div><div class="kv"><span>本次盈亏</span><b class="${pl>=0?'up':'dn'}">${pl>=0?'+':''}${money(pl)}</b></div>`}}
+ const oc=(o,j)=>isBin(m)?(j?'n':'y'):'m';
+ return `<div class="tf"><div class="ev-t">${esc(m.title)} · <span data-cd="${m.id}">${cd(m)}</span></div>
+ <div class="seg"><button class="${f.side==='买入'?'on':''}" data-a="fside" data-v="买入">买入</button><button class="${f.side==='卖出'?'on':''}" data-a="fside" data-v="卖出" ${hold>0?'':'disabled'}>卖出${hold>0?' · 持有 '+hold.toFixed(0)+' 份':''}</button></div>
+ <div class="ocs ${m.outcomes.length>2?'many':''}">${m.outcomes.map((o,j)=>`<button class="${j===i?'on '+oc(o,j):''}" data-a="foi" data-v="${j}"><span>${esc(o)}</span><span>¥${P.at(j).toFixed(2)}</span></button>`).join('')}</div>
+ <div class="amt"><span>${f.side==='买入'?'金额':'份额'}</span><input id="amtIn" inputmode="decimal" placeholder="${f.side==='买入'?'¥0':'0'}" value="${esc(f.amt||'')}"></div>
+ <div class="chips">${f.side==='买入'?[10,50,100,500].map(a=>`<button data-a="famt" data-v="${a}">+${a}</button>`).join('')+`<button data-a="famt" data-v="max">最大</button>`:[.25,.5,1].map(r=>`<button data-a="famt" data-v="${(hold*r).toFixed(2)}">${r===1?'全部':r*100+'%'}</button>`).join('')}</div>
+ <div id="calc">${calc}</div>
+ ${inIM()&&f.side==='买入'?`<div class="sw"><span>下单后晒到「${GROUP.name}」</span><span class="tg ${f.share?'on':''}" data-a="fshare"></span></div>`:''}
+ <button class="cta" data-a="fconfirm" ${ok?'':'disabled'}>${open?(f.side==='买入'?'买入':'卖出')+'「'+esc(m.outcomes.at(i))+'」':'已封盘'}</button>
+ <div class="note">可用余额 ${money(S.balance)} · 单笔 ¥${m.min}–¥${m.max.toLocaleString()}。每份猜中兑付 ¥1，未猜中归零，结算前可随时卖出。</div></div>`;
+}
+function sheetHTML(){
+ const s=S.sheet;if(!s)return '';
+ let t='',b='';
+ if(s.type==='trade'){t=S.form.side==='卖出'?'卖出':'下单';b=tradeForm()}
+ if(s.type==='share'){const m=S.mk[s.mid];t='分享';b=`<div class="ev-t" style="font-size:13px;color:var(--sub);margin-bottom:10px">${esc(m.title)}</div><div class="sec" style="margin-top:0">发到金刚通讯</div>${[GROUP.name,'球迷俱乐部 (126)','周末一起看球 (48)'].map((g,k)=>`<div class="li" data-a="shareTo" data-v="${k}"><div class="ic" style="background:#22c55e;width:34px;height:34px;font-size:12px">群</div><div class="l"><div class="tt">${esc(g)}</div></div><div class="r" style="color:var(--bl);font-weight:600">发送</div></div>`).join('')}<div class="sec">其他方式</div><div class="chips"><button>复制链接</button><button>生成海报</button></div><div class="note">「发到金刚通讯」仅在接入金刚通讯时出现。</div>`}
+ return `<div class="mask" data-a="close"></div><div class="sheet"><div class="sh"><div class="t">${t}</div><button class="x" data-a="close">×</button></div><div class="sbd" id="sbd">${b}</div></div>`;
+}
+
+/* ========== 金刚通讯 ========== */
+function pushMsg(x){x.id='msg_'+(S.msgSeq++);x.t=Date.now();S.msgs.push(x);if(S.msgs.length>80)S.msgs.shift();if(S.page.startsWith('im')&&!S.w.open)refreshChat(true);return x.id}
+function av(u){return `<div class="av" style="background:${u.c}">${esc(u.name.slice(0,1))}</div>`}
+function imCard(m,mid){
+ const P=probs(m);const done=m.status!=='open';
+ const body=done?`<div class="meta" style="margin-top:6px">${m.status==='void'?'已作废':'结果：'+esc(m.result!=null?m.outcomes.at(m.result):'待结算')}</div>`:(isBin(m)?`<div class="yn" style="margin-top:8px"><button class="by" data-a="imopen" data-m="${m.id}" data-o="0" data-ref="${mid}">${esc(m.outcomes[0])} <span data-mp="${m.id}|0">${pct(P[0])}</span></button><button class="bn" data-a="imopen" data-m="${m.id}" data-o="1" data-ref="${mid}">${esc(m.outcomes[1])} <span data-mp="${m.id}|1">${pct(P[1])}</span></button></div>`:m.outcomes.slice(0,3).map((o,i)=>`<div class="mo" style="margin-top:6px"><span class="n">${esc(o)}</span><span class="p" data-mp="${m.id}|${i}">${pct(P.at(i))}</span></div>`).join(''));
+ return `<div class="imc" data-a="imopen" data-m="${m.id}" data-ref="${mid}"><div class="b"><div style="display:flex;gap:8px">${icon(m,30)}<div style="font-weight:600;font-size:14px;line-height:1.35">${esc(m.title)}</div></div>${body}<div class="meta" style="margin-top:6px" data-cd="${m.id}">${cd(m)}</div></div><div class="src"><i></i>金刚预测</div></div>`;
+}
+function msgHTML(x){
+ if(x.type==='sys')return `<div class="sys">${esc(x.text)}</div>`;
+ const u=x.user,me=u===ME;let inner='';
+ if(x.type==='text')inner=`<div class="bub">${esc(x.text)}</div>`;
+ if(x.type==='card')inner=imCard(S.mk[x.mid],x.id);
+ if(x.type==='trade'){const o=x.o,m=S.mk[o.event_id];inner=`<div class="imc" style="cursor:default"><div class="b"><div class="meta">${me?'我':esc(u.name)} 买入了</div><div style="font-weight:700;margin:2px 0">${esc(o.outcome)} · ${money(o.amount)}</div><div class="meta">${esc(m.title)}<br>成交均价 ${o.avg_price.toFixed(2)} · 现概率 <span data-mp="${m.id}|${o.oi}">${pct(probs(m).at(o.oi))}</span></div>${!me&&m.status==='open'?`<button class="cta" style="height:32px;font-size:13px;margin-top:8px" data-a="follow" data-m="${m.id}" data-o="${o.oi}" data-ref="${x.id}">跟一单</button>`:''}</div><div class="src"><i></i>金刚预测</div></div>`}
+ if(x.type==='settle'){const r=x.rec,m=S.mk[x.mid];inner=`<div class="imc" data-a="imopen" data-m="${m.id}" data-ref="${x.id}"><div class="b"><div style="font-weight:700">预测已结算</div><div class="meta" style="margin:3px 0">${esc(m.title)}</div>结果：<b style="color:var(--bl)">${esc(r.result)}</b><div class="meta">全平台 ${r.winners} 人猜中 · 派奖 ${money(r.total_payout)}${r.my_payout>0?' · 我获得 <b class="up">'+money(r.my_payout)+'</b>':''}</div></div><div class="src"><i></i>金刚预测</div></div>`}
+ return `<div class="m ${me?'me':''}">${av(u)}<div class="mb"><div class="nm">${esc(u.name)}</div>${inner}</div></div>`;
+}
+function refreshChat(stick){const el=$('#chat');if(!el)return;const atB=el.scrollHeight-el.scrollTop-el.clientHeight<80;el.innerHTML=S.msgs.map(msgHTML).join('');if(stick===true&&atB||stick==='force')el.scrollTop=el.scrollHeight}
+function imScreen(){
+ if(S.w.open)return `<div class="wv"><button class="x" data-a="imclose">×</button><div class="t">金刚预测</div><span class="dots">···</span></div><div class="scr" id="scr">${h5Body(S.w)}</div>${S.w.view==='detail'?'':tabbar(S.w)}`;
+ return `<div class="imh"><span style="font-size:20px;width:40px">‹</span><div class="t">${GROUP.name} <small>(328)</small></div><span style="width:40px;text-align:right">···</span></div><div class="chat" id="chat">${S.msgs.map(msgHTML).join('')}</div><div class="ibar"><span style="font-size:13px;color:#777">语音</span><div class="in"></div><span style="font-size:13px;color:#777">表情</span><button class="plus" data-a="plus">+</button></div>${S.im.plus?`<div class="pp"><button><i>相册</i>图片</button><button><i>拍摄</i>拍摄</button><button><i>红包</i>红包</button><button><i>转账</i>转账</button><button class="hl" data-a="imhall"><i>预测</i>预测</button><button><i>位置</i>位置</button><button><i>收藏</i>收藏</button><button><i>名片</i>名片</button></div>`:''}`;
+}
+function phone(inner){return `<div class="phone"><div class="sbar" style="${inIM()&&!S.w.open?'background:#ededed':''}"><span id="clk">${pad(new Date().getHours())}:${pad(new Date().getMinutes())}</span><span>5G 88%</span></div>${inner}${sheetHTML()}<div class="toast" id="toast"></div></div>`}
+
+/* ========== B 端 ========== */
+const BNAV=[['sync','事件同步池'],['monitor','交易监控'],['settle','结算复核'],['orders','订单查询']];
+function bScreen(){
+ const v=S.b.view;let c='';
+ if(v==='sync')c=bSync();if(v==='edit')c=bEdit();if(v==='monitor')c=bMonitor();if(v==='settle')c=bSettle();if(v==='orders')c=bOrders();
+ return `<div class="desk" id="desk"><div class="bside"><div class="lo">金刚预测<small>运营后台</small></div>${BNAV.map(([k,n])=>`<button class="${v===k||(v==='edit'&&k==='sync')?'on':''}" data-a="bnav" data-v="${k}">${n}</button>`).join('')}</div><div class="bmain" id="bmain">${c}</div></div><div class="toast" id="toast" style="position:fixed"></div>`;
+}
+function bSync(){
+ const f=S.b.flt;const list=SYNC.filter(s=>f==='全部'||s.status===f);const cnt=k=>SYNC.filter(s=>s.status===k).length;
+ return `<h2>事件同步池</h2><p class="lead">每 10 分钟从 Polymarket 拉取在售事件。命中屏蔽规则的事件自动标红，建议忽略；其余由运营审核、翻译后上架。</p>
+ <div class="flt">${['待审核','已上架','已忽略','全部'].map(k=>`<button class="${f===k?'on':''}" data-a="bflt" data-v="${k}">${k}${k!=='全部'?' '+cnt(k):''}</button>`).join('')}<span style="flex:1"></span><span class="meta">上次同步 ${fmtT(Date.now()-4*60e3)}</span></div>
+ <table class="bt"><thead><tr><th>源事件</th><th>源分类</th><th>选项 / 源概率</th><th>源交易量</th><th>结束时间</th><th>状态</th><th>操作</th></tr></thead><tbody>${list.map(s=>`<tr><td><div style="font-weight:600">${esc(s.src)}</div><div class="src">${esc(s.slug)}</div>${s.block?`<div class="warn">${esc(s.block)}</div>`:''}</td><td>${esc(s.tag)}</td><td class="src">${s.outs.slice(0,3).map((o,i)=>esc(o)+' '+pct(s.p.at(i)||0)).join('<br>')}</td><td>${esc(s.vol)}</td><td>${fmtD(s.end)}</td><td>${stTag(s.status)}</td><td>${s.status==='待审核'?`<button class="lnk" data-a="review" data-v="${s.id}" ${s.block?'disabled':''}>审核上架</button><button class="lnk red" data-a="ignore" data-v="${s.id}">忽略</button>`:s.status==='已上架'?`<button class="lnk" data-a="bnav" data-v="monitor">查看</button>`:`<button class="lnk" data-a="restore" data-v="${s.id}">恢复</button>`}</td></tr>`).join('')}</tbody></table>`;
+}
+function stTag(s){return `<span class="tag ${{'待审核':'t-o','已上架':'t-y','已忽略':'t-g','交易中':'t-y','已暂停':'t-o','已封盘':'t-b','已结算':'t-g','已作废':'t-g','待复核':'t-o'}[s]||'t-g'}">${esc(s)}</span>`}
+function bEdit(){
+ const s=SYNC.find(x=>x.id===S.b.p.sid);if(!s)return '<h2>事件配置</h2>';const g=s.sug;
+ return `<h2>审核上架</h2><p class="lead">确认中文标题、规则、分类与风控参数后上架。开盘概率取源平台当前值。</p>
+ <div class="srcbox">源事件：<b>${esc(s.src)}</b> · ${esc(s.slug)} · ${esc(s.tag)} · 源交易量 ${esc(s.vol)} · 结束 ${fmtD(s.end)}<br>源选项：${s.outs.map((o,i)=>esc(o)+' '+pct(s.p.at(i))).join(' / ')}</div>
+ <div class="form">
+ <label>中文标题</label><input id="fTitle" value="${esc(g.title)}">
+ <label>分类</label><div class="row"><select id="fCat">${Object.keys(CATC).map(c=>`<option ${c===g.cat?'selected':''}>${c}</option>`).join('')}</select><input id="fSub" value="${esc(g.sub)}" style="width:160px"></div>
+ <label>选项（中文）</label><div class="row">${g.outs.map((o,i)=>`<input class="fOut" value="${esc(o)}">`).join('')}</div>
+ <label>流动性参数 b</label><div class="row"><input id="fB" type="number" value="${g.b}"><span class="hint" id="fLoss">平台单事件最大亏损约 ${money(g.b*Math.log(g.outs.length))}</span></div>
+ <label>下单限额</label><div class="row">单笔最低 <input id="fMin" type="number" value="1" style="width:80px"> 最高 <input id="fMax" type="number" value="5000" style="width:100px"> 单人持仓上限 <input id="fPos" type="number" value="20000" style="width:100px"></div>
+ <label>封盘时间</label><div class="row"><input value="${fmtD(s.end)}" style="width:180px" readonly><span class="hint">${g.cat==='体育'||g.cat==='电竞'?'单场比赛 = 开赛时间，不可延后':'默认取源平台结束时间'}</span></div>
+ <label>结算来源</label><input id="fSrc" value="${esc(g.source)}">
+ <label>中文规则</label><textarea id="fRule">${esc(g.rule)}</textarea>
+ <label>展示入口</label><div class="row"><label style="text-align:left"><input type="checkbox" checked style="width:auto"> 独立 H5</label><label style="text-align:left"><input type="checkbox" checked style="width:auto"> 金刚通讯</label><span class="hint">形态未定，两个入口都可配置</span></div>
+ </div><div class="btns"><button data-a="bnav" data-v="sync">取消</button><button class="pri" data-a="saveList">保存并上架</button></div>`;
+}
+function srcDev(m){const P=probs(m);return Math.max(...P.map((p,i)=>Math.abs(p-m.srcP.at(i))))}
+function pullBack(m,how){const before=probs(m);const dv=srcDev(m);m.q=m.srcP.map(p=>m.b*Math.log(p));m.hist.push([Date.now(),probs(m)]);const top=before.indexOf(Math.max(...before));S.pull.log.unshift({t:Date.now(),title:m.title,how,dv,o:m.outcomes.at(top),b:before.at(top),a:probs(m).at(top)});if(S.pull.log.length>30)S.pull.log.pop()}
+function autoPull(){let n=0;Object.values(S.mk).forEach(m=>{if(m.status==='open'&&!m.btc&&!m.paused&&srcDev(m)>=S.pull.th){pullBack(m,'自动');n++}});return n}
+function mStatus(m){return m.status==='resolved'?'已结算':m.status==='void'?'已作废':m.status==='closed'?'已封盘':m.paused?'已暂停':'交易中'}
+function bMonitor(){
+ const list=Object.values(S.mk).filter(m=>(m.status==='open')&&(!m.btc||m.id===S.btc.cur));
+ const all=Object.values(S.mk);const t=all.reduce((a,m)=>a+m.gvol,0),fee=S.orders.reduce((a,o)=>a+o.fee,0);
+ const worst=list.reduce((a,m)=>a+Math.min(0,exposure(m).worst),0);
+ return `<h2>交易监控</h2><p class="lead">本平台价格由用户买卖驱动，系统定时把偏离超过阈值的事件拉回 Polymarket 价格，也可手动重置。最坏情况盈亏 = 各结果中平台盈亏的最小值。</p>
+ <div class="srcbox" style="display:flex;gap:16px;align-items:center;flex-wrap:wrap;max-width:none"><b>自动回拉</b><button class="lnk" data-a="pullToggle">${S.pull.on?'已开启 · 点击关闭':'已关闭 · 点击开启'}</button><span>周期 5 分钟（演示 30 秒）</span><span>触发：偏离 ≥ ${S.pull.th*100} 个百分点</span><span>方式：重置到 Polymarket 当前价格</span><span>单事件累计亏损上限：¥20,000（触发后暂停交易）</span><span id="pullCd">${S.pull.on?'下次 '+pad(Math.max(0,Math.ceil((S.pull.next-Date.now())/1e3)))+' 秒':''}</span></div>
+ <div class="kpis">${[['交易中事件',list.length],['累计交易额',vol(t)],['手续费收入',money(fee)],['订单数',S.orders.length],['最坏情况合计',money(worst)]].map(([a,b])=>`<div class="kpi"><small>${a}</small><b>${b}</b></div>`).join('')}</div>
+ <div id="btbl"><table class="bt"><thead><tr><th>事件</th><th>状态</th><th>本平台概率</th><th>源平台概率</th><th>偏离</th><th>交易额</th><th>订单</th><th>最坏情况盈亏</th><th>单次做市上限</th><th>操作</th></tr></thead><tbody>${list.map(m=>{const P=probs(m),dv=srcDev(m),e=exposure(m);const top=P.map((p,i)=>i).sort((a,b)=>P[b]-P[a]).slice(0,2);return `<tr><td><div style="font-weight:600">${esc(m.title)}</div><div class="src">${esc(m.cat)} · ${esc(m.sub)} · ${cd(m)}</div></td><td>${stTag(mStatus(m))}</td><td>${top.map(i=>esc(m.outcomes.at(i))+' '+pct(P.at(i))).join('<br>')}</td><td class="src">${top.map(i=>pct(m.srcP.at(i))).join('<br>')}</td><td style="${!m.btc&&dv>=S.pull.th?'color:var(--no);font-weight:700':''}">${m.btc?'—':(dv*100).toFixed(1)+'pp'}</td><td>${vol(m.gvol)}</td><td>${m.n}</td><td class="${e.worst>=0?'up':'dn'}">${money(e.worst)}</td><td class="src">${money(-m.b*Math.log(m.outcomes.length))}</td><td style="white-space:nowrap"><button class="lnk" data-a="resetP" data-m="${m.id}">重置价格</button><button class="lnk" data-a="pause" data-m="${m.id}">${m.paused?'恢复':'暂停'}</button><button class="lnk red" data-a="closeM" data-m="${m.id}">封盘</button></td></tr>`}).join('')}</tbody></table><h2 style="font-size:16px;margin-top:18px">回拉记录</h2><table class="bt"><thead><tr><th>时间</th><th>事件</th><th>方式</th><th>回拉前偏离</th><th>领先选项</th><th>回拉前</th><th>回拉后</th></tr></thead><tbody>${S.pull.log.slice(0,10).map(r=>`<tr><td>${fmtT(r.t)}</td><td>${esc(r.title)}</td><td>${r.how}</td><td>${(r.dv*100).toFixed(1)}pp</td><td>${esc(r.o)}</td><td>${pct(r.b)}</td><td>${pct(r.a)}</td></tr>`).join('')||'<tr><td colspan="7" class="src">暂无记录，等待下一次回拉</td></tr>'}</tbody></table></div>`;
+}
+function bSettle(){
+ const wait=Object.values(S.mk).filter(m=>!m.btc&&(m.status==='open'||m.status==='closed'));
+ return `<h2>结算复核</h2><p class="lead">源平台回传结果后进入待复核，运营确认后派奖；比赛取消、延期超过 48 小时等情况可作废并退还持仓成本。分钟级加密事件自动结算，不进入本列表。</p>
+ <table class="bt"><thead><tr><th>事件</th><th>状态</th><th>封盘时间</th><th>源平台结果</th><th>预计派奖</th><th>平台盈亏</th><th>操作</th></tr></thead><tbody>${wait.map(m=>{const e=exposure(m);const r=m.srcResult;return `<tr><td><div style="font-weight:600">${esc(m.title)}</div><div class="src">结算来源：${esc(m.source)}</div></td><td>${stTag(r!=null?'待复核':mStatus(m))}</td><td>${fmtD(m.close)}</td><td>${r!=null?'<b>'+esc(m.outcomes.at(r))+'</b>':'<span class="src">等待回传</span>'}</td><td>${r!=null?money(Math.max(0,e.sh.at(r))):'—'}</td><td class="${r!=null&&e.pnl.at(r)>=0?'up':r!=null?'dn':''}">${r!=null?money(e.pnl.at(r)):'—'}</td><td style="white-space:nowrap">${r!=null?`<button class="lnk" data-a="confirmS" data-m="${m.id}">确认派奖</button><button class="lnk red" data-a="voidM" data-m="${m.id}">作废退款</button>`:`<button class="lnk" data-a="simRes" data-m="${m.id}">模拟回传</button><button class="lnk red" data-a="voidM" data-m="${m.id}">作废退款</button>`}</td></tr>`}).join('')}</tbody></table>
+ <h2 style="font-size:16px;margin-top:20px">结算记录</h2><table class="bt"><thead><tr><th>结算单号</th><th>事件</th><th>结果</th><th>方式</th><th>时间</th><th>猜中人数</th><th>派奖总额</th><th>平台盈亏</th></tr></thead><tbody>${S.settles.slice(0,12).map(r=>`<tr><td>${r.settle_id}</td><td>${esc(r.event_title)}</td><td>${esc(r.result)}</td><td>${esc(r.by)}</td><td>${fmtT(r.resolved_at)}</td><td>${r.winners}</td><td>${money(r.total_payout)}</td><td class="${r.platform_pnl>=0?'up':'dn'}">${money(r.platform_pnl)}</td></tr>`).join('')}</tbody></table>`;
+}
+function bOrders(){
+ const f=S.b.oflt;const list=S.orders.filter(o=>f==='全部'||o.entry===f);const buy=S.orders.filter(o=>o.side==='买入');
+ const share=k=>{const t=buy.reduce((a,o)=>a+o.amount,0)||1;return Math.round(buy.filter(o=>o.entry===k).reduce((a,o)=>a+o.amount,0)/t*100)+'%'};
+ return `<h2>订单查询</h2><p class="lead">订单记录入口与下单渠道；从金刚通讯进入的订单另记来源群与来源消息，用于对比两种形态的转化。</p>
+ <div class="kpis">${[['订单数',S.orders.length],['买入额',vol(buy.reduce((a,o)=>a+o.amount,0))],['手续费',money(S.orders.reduce((a,o)=>a+o.fee,0))],['独立 H5 占比',share('独立 H5')],['金刚通讯占比',share('金刚通讯')]].map(([a,b])=>`<div class="kpi"><small>${a}</small><b>${b}</b></div>`).join('')}</div>
+ <div class="flt">入口：${['全部','独立 H5','金刚通讯'].map(k=>`<button class="${f===k?'on':''}" data-a="oflt" data-v="${k}">${k}</button>`).join('')}</div>
+ <div id="btbl"><table class="bt"><thead><tr><th>订单号</th><th>时间</th><th>用户</th><th>入口</th><th>渠道</th><th>来源群</th><th>事件</th><th>方向</th><th>选项</th><th>金额</th><th>手续费</th><th>份额</th><th>均价</th><th>结果</th><th>派奖</th></tr></thead><tbody>${list.slice(0,40).map(o=>`<tr><td>${o.order_id}</td><td style="white-space:nowrap">${fmtT(o.created_at)}</td><td>${esc(o.user_name)}</td><td>${esc(o.entry)}</td><td>${esc(o.channel)}</td><td>${o.group_id?GROUP.name:'—'}</td><td style="max-width:220px">${esc(o.event_title)}</td><td>${o.side}</td><td>${esc(o.outcome)}</td><td>${money(o.amount)}</td><td>${money(o.fee)}</td><td>${o.shares.toFixed(2)}</td><td>${o.avg_price.toFixed(3)}</td><td>${rtag(o.result)}</td><td>${money(o.payout)}</td></tr>`).join('')}</tbody></table></div>`;
+}
+function fitDesk(){const d=$('#desk');if(!d)return;const w=$('#stage').clientWidth-40;const s=Math.min(1,w/1040);d.style.transform=`scale(${s})`;d.parentElement.style.width=1040*s+'px';d.parentElement.style.height=760*s+'px'}
+
+/* ========== 主渲染 ========== */
+function surface(){return S.page.split('-')[0]}
+function render(){
+ const sf=surface();const keep={};document.querySelectorAll('#scr,#bmain,#sbd').forEach(e=>keep[e.id]=e.scrollTop);
+ let h='';
+ if(sf==='h')h=phone(`<div class="scr" id="scr">${h5Body(S.h)}</div>${S.h.view==='detail'||S.h.view==='order'?'':tabbar(S.h)}`);
+ if(sf==='im')h=phone(imScreen());
+ if(sf==='b')h=`<div class="deskwrap">${bScreen()}</div>`;
+ $('#stage').innerHTML=h;
+ Object.entries(keep).forEach(([k,v])=>{const e=document.getElementById(k);if(e)e.scrollTop=v});
+ if(sf==='im'&&!S.w.open)refreshChat('force');
+ if(sf==='b')fitDesk();
+ renderSpec();
+}
+function renderForm(){const el=$('#sbd');if(el&&S.sheet&&S.sheet.type==='trade'){el.innerHTML=tradeForm()}}
+function live(){
+ document.querySelectorAll('[data-mp]').forEach(e=>{const [id,i]=e.dataset.mp.split('|');const m=S.mk[id];if(m)e.textContent=pct(probs(m).at(+i))});
+ document.querySelectorAll('[data-pr]').forEach(e=>{const [id,i]=e.dataset.pr.split('|');const m=S.mk[id];if(m)e.textContent=probs(m).at(+i).toFixed(2)});
+ document.querySelectorAll('[data-gp]').forEach(e=>{const [id,i]=e.dataset.gp.split('|');const m=S.mk[id];if(m){const p=probs(m).at(+i);e.setAttribute('stroke-dasharray',Math.round(p*100)+' 100');e.setAttribute('stroke',p>=.5?'var(--yes)':'var(--no)')}});
+ document.querySelectorAll('[data-cd]').forEach(e=>{const m=S.mk[e.dataset.cd];if(m)e.textContent=cd(m)});
+ document.querySelectorAll('[data-btc]').forEach(e=>{e.textContent='$'+Math.round(S.btc.px).toLocaleString()});
+ const A=app();if(A&&A.view==='detail'){const cb=$('#chartBox');if(cb)cb.innerHTML=chartSVG(S.mk[A.p.mid],340,160)}
+ const pc=$('#pullCd');if(pc)pc.textContent=S.pull.on?'下次 '+pad(Math.max(0,Math.ceil((S.pull.next-Date.now())/1e3)))+' 秒':'';
+ const c=$('#clk');if(c)c.textContent=pad(new Date().getHours())+':'+pad(new Date().getMinutes());
+}
+
+/* ========== 交互 ========== */
+function openTrade(mid,oi,side,ctx){S.form={mid,oi:+oi,side,amt:'',share:true,ctx};S.sheet={type:'trade'};render()}
+function ctxFor(channel,ref){return inIM()?{entry:'金刚通讯',channel,group:GROUP.id,ref:ref||S.w.ctx.ref||''}:{entry:'独立 H5',channel}}
+document.addEventListener('click',e=>{
+ const t=e.target.closest('[data-a]');if(!t||t.disabled)return;
+ const a=t.dataset.a,d=t.dataset;const A=app();
+ if(['buy','imopen','follow','sell','share','order','fside','foi','famt','fshare','shareTo'].includes(a))e.stopPropagation();
+ switch(a){
+ case 'cat':A.cat=d.v;render();break;
+ case 'detail':A.p={mid:d.m};A.view='detail';S.sheet=null;render();$('#scr')&&($('#scr').scrollTop=0);break;
+ case 'back':A.view=A.view==='order'?'port':'home';render();break;
+ case 'tab':A.view=d.v;A.p={};if(d.v==='notice')S.unread=0;render();break;
+ case 'ptab':A.p.tab=d.v;render();break;
+ case 'order':A.view='order';A.p={id:d.v};render();break;
+ case 'buy':openTrade(d.m,d.o,'买入',ctxFor(A.view==='home'?(inIM()?'通讯内大厅':'首页'):A.view==='port'?'持仓加仓':'事件详情'));break;
+ case 'sell':openTrade(d.m,d.o,'卖出',ctxFor('持仓卖出'));break;
+ case 'close':S.sheet=null;render();break;
+ case 'fside':S.form.side=d.v;S.form.amt='';renderForm();break;
+ case 'foi':{S.form.oi=+d.v;const k=S.form.mid+'|'+d.v;if(S.form.side==='卖出'&&!(S.pos[k]&&S.pos[k].shares>0))S.form.side='买入';S.form.amt='';renderForm();break}
+ case 'famt':{const m=S.mk[S.form.mid];if(S.form.side==='买入'){S.form.amt=d.v==='max'?String(Math.floor(Math.min(S.balance,m.max))):String((+S.form.amt||0)+ +d.v)}else S.form.amt=d.v;renderForm();break}
+ case 'fshare':S.form.share=!S.form.share;renderForm();break;
+ case 'fconfirm':{const f=S.form,m=S.mk[f.mid];const k=f.mid+'|'+f.oi;const val=f.side==='卖出'?Math.min(+f.amt,S.pos[k]?S.pos[k].shares:0):+f.amt;const o=trade(ME,m,f.oi,f.side,val,f.ctx);if(!o)return;S.sheet=null;
+  if(inIM()&&f.side==='买入'&&f.share)pushMsg({type:'trade',user:ME,o});
+  render();toast(f.side==='买入'?`买入成功 ${o.shares.toFixed(1)} 份${inIM()&&f.share?'，已晒到群':''}`:'卖出成功，到账 '+money(o.amount));break}
+ case 'share':S.sheet={type:'share',mid:d.m};render();break;
+ case 'shareTo':{const mid=S.sheet.mid;S.sheet=null;if(+d.v===0)pushMsg({type:'card',user:ME,mid});render();toast('已发送到群');break}
+ /* 通讯 */
+ case 'plus':S.im.plus=!S.im.plus;render();break;
+ case 'imhall':S.im.plus=false;S.w={open:true,view:'home',p:{},cat:'热门',ctx:{ref:''}};render();break;
+ case 'imopen':S.w={open:true,view:'detail',p:{mid:d.m},cat:'热门',ctx:{ref:d.ref}};if(d.o!=null&&S.mk[d.m].status==='open'){openTrade(d.m,d.o,'买入',{entry:'金刚通讯',channel:'通讯群卡片',group:GROUP.id,ref:d.ref})}else render();break;
+ case 'follow':S.w={open:true,view:'detail',p:{mid:d.m},cat:'热门',ctx:{ref:d.ref}};openTrade(d.m,d.o,'买入',{entry:'金刚通讯',channel:'跟单',group:GROUP.id,ref:d.ref});break;
+ case 'imclose':S.w.open=false;S.sheet=null;render();break;
+ /* B 端 */
+ case 'bnav':S.b.view=d.v;render();break;
+ case 'bflt':S.b.flt=d.v;render();break;
+ case 'oflt':S.b.oflt=d.v;render();break;
+ case 'review':S.b.view='edit';S.b.p={sid:d.v};render();break;
+ case 'ignore':SYNC.find(s=>s.id===d.v).status='已忽略';render();break;
+ case 'restore':SYNC.find(s=>s.id===d.v).status='待审核';render();break;
+ case 'saveList':{const s=SYNC.find(x=>x.id===S.b.p.sid);const outs=[...document.querySelectorAll('.fOut')].map(i=>i.value.trim()||'选项');const id='ev-'+s.id;
+  mkMarket({id,cat:$('#fCat').value,sub:$('#fSub').value,title:$('#fTitle').value,outcomes:outs,p:s.p.slice(0,outs.length),b:+$('#fB').value||3000,close:s.end,srcVol:s.vol,slug:s.slug,source:$('#fSrc').value,rule:$('#fRule').value,min:+$('#fMin').value||1,max:+$('#fMax').value||5000,posMax:+$('#fPos').value||20000});
+  s.status='已上架';s.mid=id;S.b.view='monitor';render();toast('已上架，H5 首页可见');break}
+ case 'resetP':{pullBack(S.mk[d.m],'手动');render();toast('已重置到源平台价格');break}
+ case 'pullToggle':S.pull.on=!S.pull.on;S.pull.next=Date.now()+S.pull.every;render();break;
+ case 'pause':S.mk[d.m].paused=!S.mk[d.m].paused;render();break;
+ case 'closeM':S.mk[d.m].status='closed';render();toast('已封盘');break;
+ case 'simRes':{const m=S.mk[d.m];if(m.status==='open')m.status='closed';const P=m.srcP;let r=Math.random(),ri=0;for(let k=0;k<P.length;k++){r-=P.at(k);if(r<=0){ri=k;break}}m.srcResult=ri;render();break}
+ case 'confirmS':settle(S.mk[d.m],S.mk[d.m].srcResult,'运营复核');render();toast('已派奖');break;
+ case 'voidM':voidMarket(S.mk[d.m]);render();toast('已作废并退款');break;
+ }
+});
+document.addEventListener('input',e=>{
+ if(e.target.id==='amtIn'){S.form.amt=e.target.value.replace(/[^\d.]/g,'');const c=$('#calc');const tmp=document.createElement('div');tmp.innerHTML=tradeForm();c.innerHTML=tmp.querySelector('#calc').innerHTML;const btn=$('[data-a="fconfirm"]');btn.disabled=tmp.querySelector('[data-a="fconfirm"]').disabled}
+ if(e.target.id==='fB'){const n=document.querySelectorAll('.fOut').length;$('#fLoss').textContent='平台单事件最大亏损约 '+money((+e.target.value||0)*Math.log(n))}
+});
+window.addEventListener('resize',fitDesk);
+
+/* ========== 模拟引擎 ========== */
+const TALK=['这把我站加息','票房 4 亿稳了吧','BTC 又在拉','跟了跟了','周末枪手主场稳吗','冲涨','这个赔得多','老K 你又反着买','我先撤一半'];
+let tickN=0;
+function tick(){
+ tickN++;const t=Date.now();
+ S.btc.px*=1+(Math.random()-.5)*0.0012;
+ const cur=S.mk[S.btc.cur];
+ if(cur&&cur.status==='open'){
+  if(S.sim&&Math.random()<.5){const want=S.btc.px>=cur.open?0:1;trade(pick(BOTS),cur,Math.random()<.7?want:1-want,'买入',pick([20,50,100,200]),{entry:pick(['独立 H5','独立 H5','金刚通讯']),channel:'首页'})}
+  if(t>=cur.close){cur.status='closed';settle(cur,S.btc.px>=cur.open?0:1,'自动');const nm=newBtcRound();pushMsg({type:'card',user:BOT,mid:nm.id});if(surface()!=='b'&&!S.sheet)render()}
+ }
+ Object.values(S.mk).forEach(m=>{if(m.status==='open'&&!m.btc){if(t>=m.close)m.status='closed';m.srcP=m.srcP.map(p=>Math.max(.01,p*(1+rnd(-.004,.004))));const s=m.srcP.reduce((a,c)=>a+c,0);m.srcP=m.srcP.map(p=>p/s)}});
+ if(S.sim&&tickN%3===0){
+  const open=Object.values(S.mk).filter(m=>m.status==='open'&&!m.btc&&!m.paused);const m=pick(open);if(m){const i=botPick(m);
+  const bot=pick(BOTS);const im=Math.random()<.4;const o=trade(bot,m,i,'买入',pick([10,20,50,50,100,200]),im?{entry:'金刚通讯',channel:pick(['通讯群卡片','跟单']),group:GROUP.id}:{entry:'独立 H5',channel:pick(['首页','事件详情'])});
+  if(o&&im&&!bot.name.startsWith('用户')&&Math.random()<.5)pushMsg({type:'trade',user:bot,o})}
+ }
+ if(S.pull.on&&t>=S.pull.next){autoPull();S.pull.next=t+S.pull.every}
+ if(tickN%5===0)Object.values(S.mk).forEach(m=>{if(m.status==='open'&&!m.btc&&!m.paused&&exposure(m).worst<=-S.pull.cap){m.paused=true;S.pull.log.unshift({t:Date.now(),title:m.title,how:'触达亏损上限，已暂停',dv:srcDev(m),o:'—',b:0,a:0})}});
+ if(S.sim&&tickN%19===0)pushMsg({type:'text',user:pick(BOTS.slice(0,9)),text:pick(TALK)});
+ live();
+ if(surface()==='b'&&tickN%3===0&&['monitor','orders'].includes(S.b.view)){const el=$('#btbl');if(el){const tmp=document.createElement('div');tmp.innerHTML=S.b.view==='monitor'?bMonitor():bOrders();el.innerHTML=tmp.querySelector('#btbl').innerHTML}}
+}
+
+/* ========== 初始数据 ========== */
+function seed(){
+ const back=ms=>S.orders.forEach(o=>{if(!o._f){o.created_at-=ms;o._f=1}});
+ const prev=newBtcRound();prev.open=65020;
+ trade(ME,prev,0,'买入',100,{entry:'独立 H5',channel:'首页'});BOTS.slice(0,6).forEach((b,k)=>trade(b,prev,k%2,'买入',pick([50,100,200]),{entry:'独立 H5',channel:'首页'}));
+ back(9*60e3);prev.status='closed';prev.close=Date.now()-5*60e3;
+ trade(ME,S.mk['fed-jan'],0,'买入',300,{entry:'独立 H5',channel:'事件详情'});back(2*D);
+ trade(ME,S.mk['epl-ars-che'],0,'买入',200,{entry:'金刚通讯',channel:'通讯群卡片',group:GROUP.id});back(5*H);
+ trade(ME,S.mk['ai-best'],1,'买入',150,{entry:'独立 H5',channel:'首页'});back(26*H);
+ trade(ME,S.mk['ai-best'],1,'卖出',60,{entry:'独立 H5',channel:'持仓卖出'});back(3*H);
+ Object.values(S.mk).filter(m=>!m.btc).forEach(m=>{for(let k=0;k<8;k++){const b=pick(BOTS);const im=Math.random()<.4;trade(b,m,botPick(m),'买入',pick([20,50,100,200]),im?{entry:'金刚通讯',channel:'通讯群卡片',group:GROUP.id}:{entry:'独立 H5',channel:'首页'})}});
+ back(40*60e3);S.orders.sort((a,b)=>b.created_at-a.created_at);
+ S.mk['avengers-ow'].srcResult=null;
+ S.msgs=[];const M=x=>{x.id='msg_'+(S.msgSeq++);S.msgs.push(x)};
+ M({type:'sys',text:'今天 12:20'});
+ M({type:'text',user:BOTS[1],text:'美联储那个题大家怎么看'});
+ M({type:'card',user:BOT,mid:'fed-jan'});
+ M({type:'trade',user:BOTS[4],o:S.orders.find(o=>o.event_id==='fed-jan'&&o.user_id!==ME.id)});
+ M({type:'text',user:BOTS[3],text:'周末枪手打蓝军，谁来'});
+ M({type:'card',user:BOTS[3],mid:'epl-ars-che'});
+ settle(prev,0,'自动');S.msgs.pop();S.notices=[];S.unread=0;
+ S.notices.push({t:Date.now()-5*60e3,mid:prev.id,text:`猜中「涨」，${money(S.settles[0].my_payout)} 已到账`,win:true});S.unread=1;
+ M({type:'settle',user:BOT,mid:prev.id,rec:S.settles[0]});
+ const nm=newBtcRound();M({type:'card',user:BOT,mid:nm.id});
+ M({type:'text',user:BOTS[6],text:'新一轮开了，冲涨'});
+}
+
+/* ========== 导航与需求说明 ========== */
+const PAGES=[
+ {g:'H5 · 独立入口',k:'h-home',n:'首页',go:()=>{S.h.view='home';S.h.p={}}},
+ {g:'H5 · 独立入口',k:'h-detail',n:'事件详情（二选一）',go:()=>{S.h.view='detail';S.h.p={mid:'nba-lal-gsw'}}},
+ {g:'H5 · 独立入口',k:'h-multi',n:'事件详情（多选）',go:()=>{S.h.view='detail';S.h.p={mid:'epl-ars-che'}}},
+ {g:'H5 · 独立入口',k:'h-trade',n:'下单',go:()=>{S.h.view='detail';S.h.p={mid:'nba-lal-gsw'};S.form={mid:'nba-lal-gsw',oi:0,side:'买入',amt:'100',share:true,ctx:{entry:'独立 H5',channel:'事件详情'}};S.sheet={type:'trade'}}},
+ {g:'H5 · 独立入口',k:'h-sell',n:'卖出离场',go:()=>{S.h.view='port';S.h.p={tab:'hold'};const p=Object.values(S.pos).find(p=>p.shares>0&&S.mk[p.mid].status==='open');S.form={mid:p.mid,oi:p.oi,side:'卖出',amt:(p.shares/2).toFixed(2),share:false,ctx:{entry:'独立 H5',channel:'持仓卖出'}};S.sheet={type:'trade'}}},
+ {g:'H5 · 独立入口',k:'h-port',n:'持仓 / 订单',go:()=>{S.h.view='port';S.h.p={tab:'hold'}}},
+ {g:'H5 · 独立入口',k:'h-order',n:'订单详情',go:()=>{S.h.view='order';S.h.p={id:S.orders.find(o=>o.user_id===ME.id).order_id}}},
+ {g:'H5 · 独立入口',k:'h-notice',n:'消息与结算通知',go:()=>{S.h.view='notice';S.h.p={}}},
+ {g:'H5 · 金刚通讯入口',k:'im-chat',n:'群聊里的预测卡片',go:()=>{S.w.open=false}},
+ {g:'H5 · 金刚通讯入口',k:'im-web',n:'群内打开 H5',go:()=>{S.w={open:true,view:'detail',p:{mid:'epl-ars-che'},cat:'热门',ctx:{ref:'msg_6'}}}},
+ {g:'H5 · 金刚通讯入口',k:'im-trade',n:'群内下单并晒单',go:()=>{S.w={open:true,view:'detail',p:{mid:'fed-jan'},cat:'热门',ctx:{ref:'msg_3'}};S.form={mid:'fed-jan',oi:0,side:'买入',amt:'100',share:true,ctx:{entry:'金刚通讯',channel:'通讯群卡片',group:GROUP.id,ref:'msg_3'}};S.sheet={type:'trade'}}},
+ {g:'H5 · 金刚通讯入口',k:'h-share',n:'从 H5 分享到群',go:()=>{S.h.view='detail';S.h.p={mid:'avengers-ow'};S.sheet={type:'share',mid:'avengers-ow'}}},
+ {g:'B 端 · 运营后台',k:'b-sync',n:'事件同步池',go:()=>{S.b.view='sync'}},
+ {g:'B 端 · 运营后台',k:'b-edit',n:'审核上架',go:()=>{S.b.view='edit';S.b.p={sid:(SYNC.find(s=>s.status==='待审核'&&!s.block)||SYNC[0]).id}}},
+ {g:'B 端 · 运营后台',k:'b-monitor',n:'交易监控',go:()=>{S.b.view='monitor'}},
+ {g:'B 端 · 运营后台',k:'b-settle',n:'结算复核',go:()=>{S.b.view='settle'}},
+ {g:'B 端 · 运营后台',k:'b-orders',n:'订单查询',go:()=>{S.b.view='orders'}}
+];
+function renderNav(){let h='<h1>金刚预测市场</h1><div class="ver">原型 v1.1 · H5 + B 端（PC 暂缓）</div>',g='';PAGES.forEach(p=>{if(p.g!==g){g=p.g;h+=`<h2>${g}</h2>`}h+=`<button data-pg="${p.k}" class="${p.k===S.page?'on':''}">${p.n}</button>`});$('#nav').innerHTML=h}
+$('#nav').addEventListener('click',e=>{const b=e.target.closest('[data-pg]');if(b)go(b.dataset.pg)});
+function go(k){const p=PAGES.find(x=>x.k===k);S.page=k;S.sheet=null;S.im.plus=false;p.go();try{history.replaceState(null,'','#'+k)}catch(_){}renderNav();render()}
+function specKey(){
+ const sf=surface();
+ if(sf==='b')return 'b-'+S.b.view;
+ if(S.sheet)return S.sheet.type==='share'?'h-share':(inIM()?'im-trade':(S.form.side==='卖出'?'h-sell':'h-trade'));
+ if(sf==='im')return S.w.open?'im-web':'im-chat';
+ const v=S.h.view;if(v==='detail')return isBin(S.mk[S.h.p.mid])?'h-detail':'h-multi';
+ return {home:'h-home',port:'h-port',order:'h-order',notice:'h-notice'}[v];
+}
+const T='<span class="tbd">待定</span>';
+const SPEC={
+ 'h-home':`<h3>首页</h3><p>产品形态未定（独立项目或接入金刚通讯），H5 按一套主体设计：独立打开和从金刚通讯群卡片打开的是同一套页面。品牌名称 ${T}</p><h4>顶部</h4><ul><li>Logo、可用余额（点击进持仓）、搜索。</li><li>分类：热门 / 加密 / 财经 / 科技 / 娱乐 / 天气 / 体育 / 电竞。热门按交易额排序，进行中的分钟级事件置顶。</li></ul><h4>事件卡片</h4><ul><li>二选一：图标、标题、概率仪表盘（取第一个选项的概率）、两个买入按钮。</li><li>多选：显示概率最高的 2 个选项和各自的「买入」。</li><li>底部：本平台交易量、封盘倒计时；分钟级事件显示「进行中」。</li><li>点按钮直接弹下单半屏并选中该选项；点卡片其他区域进入详情。</li><li>概率实时刷新，推送频率建议 ≥ 3 秒 ${T}</li></ul><h4>底部导航</h4><ul><li>首页 / 消息 / 持仓。消息有未读时显示红点。</li></ul><p style="color:#94a3b8">演示：其他用户会自动下单，BTC 15 分钟涨跌每 3 分钟一轮自动结算。</p>`,
+ 'h-detail':`<h3>事件详情（二选一）</h3><ul><li>头部：分类、本平台交易量、封盘时间、标题；右上角「分享」。</li><li>大数字：第一个选项的当前概率，旁边是近 24 小时涨跌。</li><li>概率走势图：时间范围 1 小时 / 6 小时 / 1 天 / 全部。</li><li>我的持仓：持有该事件时显示份额、均价、市值、浮动盈亏和「卖出」。</li><li>最近成交：昵称脱敏，显示方向、金额、均价。</li><li>规则与结算来源：中文规则由运营在后台审核时确认。</li><li>底部固定两个买入按钮，按钮上显示当前单价。</li><li>体育、电竞单场：开赛即封盘，封盘后按钮隐藏，比赛中不提供任何预测。</li></ul>`,
+ 'h-multi':`<h3>事件详情（多选）</h3><ul><li>走势图同时画概率最高的 4 个选项，图例带实时概率。</li><li>选项列表：每个选项的概率和「买 ¥单价」。</li><li>多选事件首期只支持买入某个选项；对单个选项买「否」放到二期 ${T}</li><li>所有选项概率之和恒为 100%，由平台 LMSR 做市保证。</li><li>其余模块同二选一详情。</li></ul>`,
+ 'h-trade':`<h3>下单</h3><p>半屏弹层，在首页、详情、持仓页都可唤起。</p><h4>规则</h4><ul><li>价格即概率（¥0.01–¥0.99）；每份猜中兑付 ¥1，未猜中归零。</li><li>平台做市即时成交，没有挂单与撤单。</li><li>单笔最低 / 最高、单人单事件持仓上限按事件在后台配置；演示默认 ¥1 / ¥5,000 / ¥20,000 ${T}</li><li>手续费：演示按成交额 1% ${T}</li></ul><h4>交互</h4><ul><li>选项按钮可切换；二选一用绿 / 红区分，多选用蓝色。</li><li>快捷金额为累加（+10、+50、+100、+500），「最大」取余额与单笔上限的较小值。</li><li>输入后实时试算：猜中可得、预计份额、成交均价、价格影响（下单前 → 下单后概率）、手续费。</li><li>余额不足、低于最低额、事件封盘或暂停时按钮不可点。</li></ul>`,
+ 'h-sell':`<h3>卖出离场</h3><ul><li>结算前可随时卖出部分或全部份额，按当前做市价即时成交。</li><li>入口：持仓卡片「卖出」、详情页「我的持仓」、下单半屏切到「卖出」页签（只有持有该选项时可用）。</li><li>快捷份额：25% / 50% / 全部。</li><li>显示：预计到账、持有份额与均价、卖出均价、手续费、本次盈亏（按持仓均价）。</li><li>封盘或暂停后不能卖出，只能等待结算。</li></ul>`,
+ 'h-port':`<h3>持仓 / 订单</h3><h4>汇总</h4><ul><li>持仓市值 = Σ 份额 × 现价；浮动盈亏 = 市值 − 持仓成本；可用余额。</li></ul><h4>持仓</h4><ul><li>按「事件 + 选项」聚合，显示份额、均价 / 现价、浮动盈亏；操作卖出、加仓。点标题进详情。</li></ul><h4>订单记录</h4><ul><li>每笔买入、卖出各一条，显示时间、入口（独立 H5 / 金刚通讯）、渠道、金额和结算状态，点击进订单详情。</li></ul><h4>已结算</h4><ul><li>我的选择、结果、派奖或退款金额、已实现盈亏（含中途卖出）。</li></ul>`,
+ 'h-order':`<h3>订单详情</h3><ul><li>字段：订单号、事件、方向、金额、手续费、成交份额、成交均价、成交前后概率、入口、下单渠道、来源群（仅金刚通讯）、下单时间、结算结果、派奖金额。</li><li>进度：下单成功 → 即时成交 → 事件封盘 → 结算派奖（或作废退款）。</li></ul>`,
+ 'h-notice':`<h3>消息与结算通知</h3><ul><li>独立项目没有群聊，结算结果通过站内消息通知：猜中、未猜中、作废退款三类。</li><li>猜中时同时弹提示，金额自动到账。</li><li>是否接入 App 推送或短信 ${T}</li></ul>`,
+ 'im-chat':`<h3>金刚通讯：群聊里的预测卡片</h3><p>只在接入金刚通讯时存在。卡片是入口，点开后进入同一套 H5。</p><h4>消息类型</h4><ul><li>预测卡片：预测小助手按运营排期推送，或群成员从 H5「分享」发出。显示标题、实时概率、封盘倒计时，底部标「金刚预测」。</li><li>晒单：群成员下单时勾选「晒到群」后发出，带「跟一单」。</li><li>结算通知：事件结算后发出结果和派奖。</li></ul><h4>入口</h4><ul><li>点卡片 → WebView 打开该事件详情。</li><li>点卡片上的选项 → 打开详情并直接弹出下单，选中该选项。</li><li>输入栏「+」→「预测」→ WebView 打开 H5 首页。</li></ul><h4>待定</h4><ul><li>晒单防刷屏阈值、群主能否关闭本群预测 ${T}</li></ul>`,
+ 'im-web':`<h3>群内打开 H5</h3><ul><li>以金刚通讯内置 WebView 打开，顶部为通讯容器栏（关闭、标题、更多），页面本身与独立 H5 相同。</li><li>与独立入口的差异只有三处：详情页多一块「本群观点」（本群参与人数与买入分布）；下单页多「晒到群」开关；订单记录入口为「金刚通讯」并带来源群和来源消息。</li><li>账号与余额：沿用金刚通讯登录态，与独立入口共用同一账户 ${T}</li></ul>`,
+ 'im-trade':`<h3>群内下单并晒单</h3><ul><li>与独立 H5 下单规则一致。</li><li>「下单后晒到群」默认开启；开启时下单成功后以本人身份在来源群发一条晒单消息，群友可「跟一单」。</li><li>订单渠道：群卡片进入记「通讯群卡片」，晒单进入记「跟单」，「+」进入记「通讯内大厅」。</li><li>卖出不发群消息。</li></ul>`,
+ 'h-share':`<h3>从 H5 分享到群</h3><ul><li>详情页右上角「分享」。</li><li>接入金刚通讯时，最上方列出用户所在的群，选择后在该群发一张预测卡片。</li><li>未接入金刚通讯时只保留「复制链接」「生成海报」。</li></ul>`,
+ 'b-sync':`<h3>事件同步池</h3><ul><li>后端每 10 分钟调用 Polymarket Gamma API 拉取在售事件，按标签入池 ${T}</li><li>屏蔽规则自动标记：比赛进行中（滚盘）、政治、地缘冲突、灾害疫情、名人私生活。命中的事件「审核上架」不可点，只能忽略。</li><li>状态：待审核 / 已上架 / 已忽略；忽略的可恢复。</li><li>列表字段：源标题与标识、源分类、选项与源概率、源交易量、结束时间。</li></ul>`,
+ 'b-edit':`<h3>审核上架</h3><ul><li>系统给出中文标题、选项、规则、分类的建议翻译，运营修改确认。</li><li>流动性参数 b：越大价格越稳，平台最大亏损越高（b × ln 选项数），输入时实时计算。</li><li>下单限额：单笔最低、单笔最高、单人单事件持仓上限。</li><li>封盘时间：默认取源平台结束时间；体育电竞单场固定为开赛时间，不可延后。</li><li>展示入口：独立 H5 / 金刚通讯，形态未定前两个都可配置。</li><li>保存后立即上架，开盘概率 = 源平台当前概率；可在 H5 首页看到。</li></ul>`,
+ 'b-monitor':`<h3>交易监控</h3><ul><li>指标：交易中事件数、累计交易额、手续费收入、订单数、最坏情况合计。</li><li>偏离 = 本平台与 Polymarket 概率差的最大值，达到回拉阈值标红。</li><li>最坏情况盈亏：按每个结果计算平台盈亏（收到的买入金额 − 卖出支付 − 该结果的派奖），取最小值。</li><li>操作：重置价格（手动回拉）、暂停 / 恢复交易、提前封盘。</li></ul><h4>自动回拉</h4><ul><li>每 5 分钟检查一次交易中的事件，偏离 ≥ 3 个百分点的直接重置到 Polymarket 当前价格 ${T}</li><li>分钟级加密事件没有源平台概率，不参与回拉；已暂停、已封盘的事件不回拉。</li><li>回拉不改变用户已持有的份额和成本，只改变之后的成交价。</li><li>风险：每次回拉相当于平台按新价格重新做市，单事件最大亏损不再固定为 b × ln 选项数（表中「单次做市上限」只代表一次做市）。因此增加单事件累计亏损上限，达到后自动暂停该事件交易并通知运营 ${T}</li><li>开关与参数在本页顶部，演示中周期压缩为 30 秒。每次回拉写入回拉记录（时间、事件、方式、回拉前偏离、领先选项回拉前后概率）。</li><li>H5 详情页规则区提示「价格每 5 分钟参考外部市场校准」；是否对用户点明来源为 Polymarket ${T}</li></ul>`,
+ 'b-settle':`<h3>结算复核</h3><ul><li>源平台回传结果后进入「待复核」，显示预计派奖和平台盈亏。</li><li>确认派奖：按用户净份额派奖，猜中每份 ¥1，自动到账并发通知；接入金刚通讯时同时发群结算消息。</li><li>作废退款：比赛取消、延期超 48 小时等情况，退还用户持仓成本。</li><li>分钟级加密事件按源平台结果自动结算，不进入复核 ${T}</li><li>演示：点「模拟回传」按源平台概率随机生成结果。</li></ul>`,
+ 'b-orders':`<h3>订单查询</h3><ul><li>汇总：订单数、买入额、手续费、两个入口的买入额占比，用于比较独立 H5 和金刚通讯两种形态。</li><li>筛选：入口。</li><li>字段：订单号、时间、用户、入口、渠道、来源群、事件、方向、选项、金额、手续费、份额、均价、结果、派奖。</li></ul>`
+};
+function renderSpec(){
+ document.querySelectorAll('#spec .tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===S.specTab));
+ const el=$('#specBody');
+ if(S.specTab==='spec')el.innerHTML=SPEC[specKey()]||'';
+ else el.innerHTML=`<h3>演示控制</h3><div class="ctl"><button class="pri" data-c="sim">${S.sim?'暂停模拟用户':'恢复模拟用户'}</button><button data-c="btc">立即结束本轮 BTC</button><button data-c="reset">重置数据</button></div><p style="color:#64748b">数据为模拟：事件按 Polymarket 真实结构构造，概率、交易量与订单均为演示值。H5、金刚通讯入口、B 端共用同一份数据，在一端的操作会在另一端看到。</p>`;
+}
+$('#spec .tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b){S.specTab=b.dataset.t;renderSpec()}});
+$('#specBody').addEventListener('click',e=>{const b=e.target.closest('[data-c]');if(!b)return;const c=b.dataset.c;if(c==='sim')S.sim=!S.sim;if(c==='btc')S.mk[S.btc.cur].close=Date.now();if(c==='reset'){location.reload();return}renderSpec()});
+
+seed();
+const init=(location.hash||'').slice(1);
+renderNav();go(PAGES.some(p=>p.k===init)?init:'h-home');
+setInterval(tick,1000);
+}
+</script>
+</body>
+</html>

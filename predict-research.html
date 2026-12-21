@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>金刚预测市场调研报告</title>
+<style>
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:#f4f5f7;color:#0f172a;font:15px/1.75 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
+.wrap{max-width:900px;margin:0 auto;padding:32px 20px 60px}
+h1{font-size:28px;line-height:1.25;margin:0 0 6px}
+.meta{color:#64748b;font-size:13px;margin-bottom:22px}
+h2{font-size:20px;margin:36px 0 10px;padding-top:6px;border-top:1px solid #e6e8ec}
+h3{font-size:16px;margin:22px 0 8px}
+p{margin:8px 0}
+ul{padding-left:22px;margin:6px 0}
+li{margin:3px 0}
+.lead{background:#fff;border-left:4px solid #1652f0;border-radius:8px;padding:14px 18px;margin:16px 0}
+.scroll{overflow-x:auto;margin:10px 0;border:1px solid #e6e8ec;border-radius:8px;background:#fff}
+table{width:100%;border-collapse:collapse;font-size:13.5px}
+th{background:#f8fafc;text-align:left;padding:8px 10px;border-bottom:1px solid #e6e8ec;white-space:nowrap;color:#475569}
+td{padding:8px 10px;border-bottom:1px solid #f1f3f5;vertical-align:top}
+tr:last-child td{border-bottom:0}
+.t{display:inline-block;border-radius:4px;padding:0 6px;font-size:12px;font-weight:600;white-space:nowrap}
+.t1{background:#e8f6ee;color:#1f9d55}.t2{background:#eef3ff;color:#1652f0}.t3{background:#fdecea;color:#e0412b}
+.fig{background:#fff;border:1px solid #e6e8ec;border-radius:10px;padding:10px;margin:12px 0}
+.fig svg{width:100%;height:auto;display:block}
+.cap{font-size:12px;color:#94a3b8;margin-top:4px}
+.toc{display:flex;flex-wrap:wrap;gap:8px 16px;font-size:13px;margin:0 0 10px}
+.toc a{color:#1652f0;text-decoration:none}
+.foot{color:#94a3b8;font-size:12px;margin-top:40px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>金刚预测市场调研报告</h1>
+<div class="meta">2026-12-21 · 产品：Ali · 原型见交付物入口「金刚预测」</div>
+<div class="toc"><a href="#s1">一、事件大类与小类</a><a href="#s2">二、适合的预测事件</a><a href="#s3">三、交易机制</a><a href="#s4">四、数据同步与产品形态</a><a href="#s5">五、数据字段字典</a><a href="#s6">六、待定事项</a></div>
+
+<div class="lead">金刚预测市场以 Polymarket 为事件来源，首发覆盖加密、财经、娱乐、天气、体育、电竞 6 类，单场比赛只做赛前、开赛即封盘，不提供滚盘；交易由平台 LMSR 自动做市，保证任何时候都能成交，价格定时自动拉回 Polymarket。
+<ul>
+<li><b>分类</b>：Polymarket 一级分类约 10 个，体育、政治、加密三类占全站交易量约九成；题型只有是/否、多选一、数值区间三种。</li>
+<li><b>选题</b>：按结果客观可查、用户熟悉、周期搭配三条标准筛选；排除政治、战争冲突、灾害疫情、名人私生活。</li>
+<li><b>形态</b>：做进金刚通讯还是做成独立项目尚未确定。产品按一套主体设计，首期原型做 H5 与 B 端运营后台（PC 端暂缓）；金刚通讯只作为入口之一，群卡片打开的是同一套页面。</li>
+</ul>
+<p style="color:#64748b;font-size:13px">事件和概率数据于 2026 年 12 月 16 日读取自 polymarket.com/zh 各分类页；Polymarket 数据接口在调研环境被网络拦截，未能直接拉取。</p></div>
+
+<h2 id="s1">一、Polymarket 事件大类与小类</h2>
+<p>政治、科技、文化三类在售市场最多，体育的单场比赛市场按天滚动生成，数量不固定。下表为中文站各分类页显示的小类标签，括号内为当时在售市场数。</p>
+<div class="scroll"><table><thead><tr><th>大类</th><th>在售市场数</th><th>小类（括号为市场数）</th><th>主要题型</th></tr></thead><tbody>
+<tr><td>政治</td><td>约 1,300</td><td>特朗普 335、全球选举 307、2028 年选举 127、中国 84、俄罗斯 71、法国选举 68、国会 57、加拿大 33、委内瑞拉 28、中期选举 28、巴西 27</td><td>是/否、多选（候选人）</td></tr>
+<tr><td>科技</td><td>约 1,000</td><td>AI 450、大型科技公司 214、科学 92、OpenAI 83、密码学 43、马斯克 39、黄仁勋 38、SpaceX 21</td><td>是/否、多选、数值区间（GPU 租价）</td></tr>
+<tr><td>文化</td><td>723</td><td>奖项 169、电影 147、音乐 90、名人 66、奥斯卡 52、法院 52、格莱美 34、金球奖 28、票房 24、推文数 10、YouTube 6</td><td>多选（奖项）、数值区间（票房、推文数）</td></tr>
+<tr><td>天气</td><td>292</td><td>城市最高温 207、全球 36、大流行 17、地震 14、飓风 10、降水 10、干旱 9</td><td>数值区间（温度档位）</td></tr>
+<tr><td>经济 / 财务</td><td>239</td><td>宏观指标 71、全球利率 56、美联储利率 30、通胀 30、GDP 13、住房 12、税费 9、贸易战 8</td><td>多选（议息结果）、数值区间</td></tr>
+<tr><td>体育</td><td>按天滚动</td><td>NBA 114、匹克球 55、NFL 32、大学橄榄球 31、格斗 26；另有足球、网球、板球、冰球、乒乓球、飞镖等</td><td>单场胜负、让分、大小、平局三项、实时滚球、冠军远期</td></tr>
+<tr><td>加密</td><td>按周期滚动</td><td>周期：5 分钟、15 分钟、1 小时、4 小时、每日、每周、每月、每年；币种：BTC、ETH、SOL、XRP、DOGE、BNB</td><td>涨跌、高于/低于、价格区间、触及价格</td></tr>
+<tr><td>电竞</td><td>按天滚动</td><td>CS2、Dota 2、英雄联盟、Valorant、王者荣耀、无尽对决、使命召唤、PUBG</td><td>单场胜负、实时、赛事排名</td></tr>
+<tr><td>地缘政治</td><td>未显示</td><td>伊朗、以色列、俄乌、委内瑞拉</td><td>是/否（按日期）</td></tr>
+<tr><td>其他入口</td><td>—</td><td>突发、最新、实时、永续合约（股票、加密、指数、大宗商品）、Compute（GPU 价格）</td><td>—</td></tr>
+</tbody></table></div>
+<p>题型只有三种，原型全部覆盖：</p>
+<ul>
+<li><b>是 / 否</b>：如「BTC 今晚高于 $65,000？」，买「是」或「否」，两边价格之和为 1。</li>
+<li><b>多选一</b>：如「美联储 1 月议息决定？」，每个选项单独定价，所有选项概率之和为 100%。</li>
+<li><b>数值区间</b>：如「上海明日最高气温？」，把连续数值切成档位，本质是多选一。</li>
+</ul>
+<p>价格即概率（0.01–0.99），每份猜中兑付 1，未猜中归零，结算前可随时卖出离场。</p>
+
+<h2 id="s2">二、适合金刚社群的预测事件</h2>
+<p>首发 6 类：加密短周期、财经、娱乐、天气、体育（单场赛前 + 长线）、电竞赛前；政治、冲突、灾害、名人私生活不做。</p>
+<p>筛选口径：</p>
+<ul>
+<li>不提供球赛类滚盘：单场比赛只做赛前，开赛即封盘，比赛中不提供任何预测。</li>
+<li>结果客观，有公开可查的结算来源。</li>
+<li>用户熟悉、有话题性，便于讨论和分享。</li>
+<li>周期搭配：分钟级保活跃，天/周级保话题，月/年级保留存。</li>
+<li>排除对中文用户有合规或舆情风险的题材。</li>
+</ul>
+<div class="scroll"><table><thead><tr><th>大类</th><th>事件类型</th><th>结论</th><th>理由</th></tr></thead><tbody>
+<tr><td>加密</td><td>15 分钟 / 1 小时涨跌</td><td><span class="t t1">首发</span></td><td>分钟级出结果，适合刷新和分享，保活跃</td></tr>
+<tr><td>加密</td><td>每日 / 每周价格档位</td><td><span class="t t1">首发</span></td><td>结算源清晰（交易所 K 线、Chainlink）</td></tr>
+<tr><td>财经</td><td>美联储议息、市值排名、金价/指数档位</td><td><span class="t t1">首发</span></td><td>话题性强、结果公开</td></tr>
+<tr><td>娱乐</td><td>票房、奥斯卡、格莱美、金球奖</td><td><span class="t t1">首发</span></td><td>大众熟悉，周期适中</td></tr>
+<tr><td>天气</td><td>城市明日最高温（上海、香港、新加坡等）</td><td><span class="t t1">首发</span></td><td>每天一题，结算客观；城市按用户地区配置</td></tr>
+<tr><td>体育</td><td>单场赛前：胜平负、让分、大小（足球、篮球等）</td><td><span class="t t1">首发</span></td><td>量最大的品类；开赛即封盘，不涉及比赛中实时盘</td></tr>
+<tr><td>体育</td><td>长线：欧冠/世界杯冠军、金球奖、NBA MVP、转会</td><td><span class="t t1">首发</span></td><td>周期长，适合置顶带讨论</td></tr>
+<tr><td>电竞</td><td>CS2 / LoL / Dota 2 赛前胜负、赛事冠军</td><td><span class="t t1">首发</span></td><td>只做赛前，开赛封盘；不开电竞滚盘</td></tr>
+<tr><td>科技</td><td>AI 模型排名、新品发布时间、SpaceX 发射</td><td><span class="t t2">可选</span></td><td>受众偏窄，适合做长线题</td></tr>
+<tr><td>文化</td><td>马斯克推文数、YouTube 播放量</td><td><span class="t t2">可选</span></td><td>娱乐性强，但依赖第三方统计口径</td></tr>
+<tr><td>政治</td><td>美国 / 法国等海外选举</td><td><span class="t t2">可选</span></td><td>用户关注度低，政治题有合规风险，首期不上</td></tr>
+<tr><td>体育 / 电竞</td><td>比赛进行中的实时预测（滚盘）</td><td><span class="t t3">不做</span></td><td>需求明确排除</td></tr>
+<tr><td>政治</td><td>中国、两岸、俄乌等</td><td><span class="t t3">不做</span></td><td>合规与舆情风险高</td></tr>
+<tr><td>地缘政治</td><td>战争、停火、制裁</td><td><span class="t t3">不做</span></td><td>涉及冲突与伤亡</td></tr>
+<tr><td>天气</td><td>地震、飓风、大流行</td><td><span class="t t3">不做</span></td><td>以灾害伤亡为题材，有道德风险</td></tr>
+<tr><td>文化</td><td>名人绯闻、怀孕、离婚、死亡</td><td><span class="t t3">不做</span></td><td>隐私与名誉风险</td></tr>
+<tr><td>科技</td><td>公司高管去留、个人丑闻</td><td><span class="t t3">不做</span></td><td>涉及个人名誉</td></tr>
+</tbody></table></div>
+<p>上新节奏建议：</p>
+<ul>
+<li><b>分钟级</b>：BTC / ETH 15 分钟涨跌常驻 1 题，保持持续有新事件和结算。</li>
+<li><b>天级</b>：每日 BTC 价格、城市气温、电竞和体育赛前，每天固定时间推送。</li>
+<li><b>周 / 月 / 年级</b>：美联储、票房、奖项、冠军，首页置顶，带动长期讨论。</li>
+</ul>
+
+<h2 id="s3">三、交易机制</h2>
+<p>金刚预测市场用平台 LMSR 自动做市，任何时候买卖都能即时成交。</p>
+<div class="scroll"><table><thead><tr><th>项目</th><th>Polymarket</th><th>金刚预测市场</th></tr></thead><tbody>
+<tr><td>撮合方式</td><td>中央限价订单簿（CLOB），依赖做市商挂单</td><td>平台 LMSR 自动做市，即买即成交，无挂单和撤单</td></tr>
+<tr><td>计价与兑付</td><td>USDC，每份猜中兑 $1</td><td>人民币等平台币种，每份猜中兑 ¥1</td></tr>
+<tr><td>结果判定</td><td>UMA 乐观预言机提交，有挑战期</td><td>跟随源平台最终结算，运营复核后派奖</td></tr>
+<tr><td>价格来源</td><td>订单簿成交价</td><td>开盘按源平台概率初始化，之后由本平台用户买卖驱动，并定时拉回源平台价格</td></tr>
+<tr><td>手续费</td><td>部分品类收取 taker 费用</td><td>原型演示按成交额 1%，正式费率待定</td></tr>
+</tbody></table></div>
+<p>为什么不用订单簿：单个平台初期用户少，订单簿会长期没有对手方，用户下不了单。LMSR 由平台充当对手方，价格随买卖自动变动，所有选项概率之和恒为 100%，并且可以复用球友盘已有的 LMSR 实现。</p>
+<p>平台风险：LMSR 一次做市的最大亏损只取决于流动性参数 b 和选项数，二选一为 b × ln2，N 选一为 b × lnN。b 越大价格越稳、亏损上限越高，按事件热度配置；原型中 b 取 2,000–6,000，单次做市的最大亏损约 ¥1,400–¥10,800。启用自动拉回后，每次拉回相当于平台按新价格重新做市一次，单事件最大亏损不再有固定上限，因此为每个事件增加累计亏损上限（默认 ¥20,000，待定），达到后自动暂停交易并通知运营。</p>
+<p>价格偏离：本平台价格可能被少数用户拉离源平台价格，形成套利空间。已定为定时自动拉回：系统每 5 分钟检查一次交易中的事件，偏离 Polymarket 达到 3 个百分点的直接重置到 Polymarket 当前价格；后台同时保留手动重置。拉回不改变用户已有的份额和成本，只影响之后的成交价；分钟级加密事件没有源平台概率，不参与拉回。周期与阈值为默认值，待定。</p>
+
+<h2 id="s4">四、数据同步链路与产品形态</h2>
+<p>无论做进金刚通讯还是独立项目，事件同步、交易、结算都是同一套；差别只在用户从哪里进入。</p>
+<div class="fig">
+<svg viewBox="0 0 760 410" role="img" aria-label="事件从 Polymarket 同步，审核上架后两种入口共用一套前台页面" font-size="13" font-family="-apple-system,PingFang SC,Microsoft YaHei,sans-serif">
+<defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#94a3b8"/></marker></defs>
+<text x="24" y="30" font-size="15" font-weight="600" fill="#0f172a">事件从 Polymarket 同步，审核上架后两种入口共用一套前台页面</text>
+<text x="24" y="52" font-size="11.5" fill="#64748b">上行：事件上架 · 中行：用户交易 · 下行：结算派奖</text>
+<g fill="none" stroke="#94a3b8" stroke-width="1.25"><path d="M175 110H210" marker-end="url(#ar)"/><path d="M360 110H395" marker-end="url(#ar)"/><path d="M545 110H580" marker-end="url(#ar)"/><path d="M655 138V192" marker-end="url(#ar)"/><path d="M475 212H580" marker-end="url(#ar)"/><path d="M475 268H580" marker-end="url(#ar)"/><path d="M655 288V332" marker-end="url(#ar)"/><path d="M580 360H545" marker-end="url(#ar)"/><path d="M395 360H360" marker-end="url(#ar)"/><path d="M210 360H175" marker-end="url(#ar)"/></g>
+<g fill="none" stroke="#94a3b8" stroke-width="1.25"><rect x="25" y="82" width="150" height="56" rx="8"/><rect x="210" y="82" width="150" height="56" rx="8"/><rect x="395" y="82" width="150" height="56" rx="8"/><rect x="580" y="82" width="150" height="56" rx="8"/><rect x="325" y="192" width="150" height="40" rx="8"/><rect x="325" y="248" width="150" height="40" rx="8"/><rect x="580" y="332" width="150" height="56" rx="8"/><rect x="395" y="332" width="150" height="56" rx="8"/><rect x="210" y="332" width="150" height="56" rx="8"/><rect x="25" y="332" width="150" height="56" rx="8"/></g>
+<rect x="580" y="192" width="150" height="96" rx="8" fill="#1652f0" fill-opacity=".1" stroke="#1652f0" stroke-width="2"/>
+<g text-anchor="middle" fill="#0f172a">
+<text x="100" y="106" font-weight="600">Polymarket</text><text x="100" y="124" font-size="11.5" fill="#64748b">定时拉取事件与概率</text>
+<text x="285" y="106" font-weight="600">同步池</text><text x="285" y="124" font-size="11.5" fill="#64748b">待审核</text>
+<text x="470" y="106" font-weight="600">运营审核上架</text><text x="470" y="124" font-size="11.5" fill="#64748b">翻译、分类、b 值、限额</text>
+<text x="655" y="106" font-weight="600">交易中</text><text x="655" y="124" font-size="11.5" fill="#64748b">按源平台概率开盘</text>
+<text x="400" y="216">独立 H5</text><text x="400" y="272">金刚通讯群卡片</text>
+<text x="655" y="226" font-weight="600">同一套前台页面</text><text x="655" y="246" font-size="11.5">详情、下单、持仓、订单</text><text x="655" y="264" font-size="11.5" fill="#64748b">LMSR 即时成交，定时拉回</text>
+<text x="655" y="356" font-weight="600">封盘</text><text x="655" y="374" font-size="11.5" fill="#64748b">单场比赛 = 开赛时间</text>
+<text x="470" y="364" font-weight="600">源平台结算回传</text>
+<text x="285" y="356" font-weight="600">运营复核</text><text x="285" y="374" font-size="11.5" fill="#64748b">确认结果或作废</text>
+<text x="100" y="356" font-weight="600">派奖 / 退款</text><text x="100" y="374" font-size="11.5" fill="#64748b">猜中每份兑 ¥1</text>
+</g>
+<text x="325" y="180" font-size="11.5" fill="#64748b">两种入口（形态未定）</text>
+</svg>
+<div class="cap">事件同步、交易与结算链路 · 两种入口</div></div>
+<p>后端定时调用 Polymarket Gamma API 的 events / markets 接口，按分类标签拉取事件进入同步池；运营审核上架后，独立 H5 和金刚通讯群卡片打开的是同一套详情和下单页面。接入金刚通讯时，只增加群卡片、晒单、结算通知三类消息，订单额外记录来源群和来源消息。</p>
+
+<h2 id="s5">五、数据字段字典</h2>
+<p>事件、订单、持仓、结算、价格拉回记录五张表支撑全部功能，接入金刚通讯时另有消息扩展。金额单位为元，概率与价格为 0–1 小数。</p>
+<h3>事件表 pm_event</h3>
+<div class="scroll"><table><thead><tr><th>字段</th><th>说明</th></tr></thead><tbody>
+<tr><td>event_id</td><td>事件 ID</td></tr><tr><td>source / source_slug</td><td>来源平台与源事件标识，如 Polymarket / fed-decision-in-january</td></tr><tr><td>category / sub_category</td><td>本平台分类与小类</td></tr><tr><td>title_zh / title_src</td><td>中文标题 / 源标题</td></tr><tr><td>type</td><td>binary 二选一 / multi 多选 / range 数值区间</td></tr><tr><td>outcomes[]</td><td>选项列表</td></tr><tr><td>init_prob[]</td><td>开盘概率，取自源平台</td></tr><tr><td>b</td><td>LMSR 流动性参数</td></tr><tr><td>q[]</td><td>各选项已售份额（做市状态）</td></tr><tr><td>close_at</td><td>封盘时间；体育电竞单场 = 开赛时间</td></tr><tr><td>resolve_source / rule_zh</td><td>结算来源 / 中文规则</td></tr><tr><td>bet_min / bet_max / pos_max</td><td>单笔最低、单笔最高、单人单事件持仓上限</td></tr><tr><td>loss_cap</td><td>单事件累计亏损上限</td></tr><tr><td>status</td><td>待审核 / 交易中 / 已暂停 / 已封盘 / 待复核 / 已结算 / 已作废</td></tr><tr><td>result</td><td>结算结果选项序号</td></tr>
+</tbody></table></div>
+<h3>订单表 pm_order</h3>
+<div class="scroll"><table><thead><tr><th>字段</th><th>说明</th></tr></thead><tbody>
+<tr><td>order_id</td><td>订单号</td></tr><tr><td>user_id</td><td>下单会员</td></tr><tr><td>entry</td><td>入口：独立 H5 / 金刚通讯</td></tr><tr><td>channel</td><td>下单渠道：首页 / 事件详情 / 通讯群卡片 / 跟单 / 通讯内大厅 / 持仓加仓 / 持仓卖出</td></tr><tr><td>group_id / ref_msg_id</td><td>从金刚通讯进入时的来源群与来源消息，其他入口为空</td></tr><tr><td>event_id / outcome</td><td>事件与选项</td></tr><tr><td>side</td><td>买入 / 卖出</td></tr><tr><td>amount</td><td>买入为投入金额（含手续费）；卖出为到账金额（已扣手续费）</td></tr><tr><td>fee</td><td>手续费</td></tr><tr><td>shares / avg_price</td><td>成交份额 / 成交均价</td></tr><tr><td>price_before / price_after</td><td>成交前后该选项概率</td></tr><tr><td>result / payout</td><td>待结算 / 猜中 / 未猜中 / 已卖出离场 / 已退款；派奖金额</td></tr><tr><td>created_at / settled_at</td><td>下单时间 / 结算时间</td></tr>
+</tbody></table></div>
+<h3>持仓表 pm_position</h3>
+<div class="scroll"><table><thead><tr><th>字段</th><th>说明</th></tr></thead><tbody>
+<tr><td>user_id + event_id + outcome</td><td>唯一键</td></tr><tr><td>shares</td><td>当前持有份额</td></tr><tr><td>cost</td><td>持仓成本，按移动平均</td></tr><tr><td>realized_pnl</td><td>已实现盈亏，卖出与结算累计</td></tr><tr><td>status</td><td>持有中 / 已卖出 / 已结算·猜中 / 已结算·未中 / 已作废·已退款</td></tr>
+</tbody></table></div>
+<h3>结算表 pm_settlement</h3>
+<div class="scroll"><table><thead><tr><th>字段</th><th>说明</th></tr></thead><tbody>
+<tr><td>settle_id</td><td>结算单号</td></tr><tr><td>event_id / result</td><td>事件与结果</td></tr><tr><td>source_result</td><td>源平台回传的结果</td></tr><tr><td>reviewer / reviewed_at</td><td>复核人 / 复核时间（分钟级事件为自动）</td></tr><tr><td>winners / total_payout</td><td>猜中人数 / 派奖总额</td></tr><tr><td>platform_pnl</td><td>平台在该事件的盈亏（买入总额 − 卖出到账 − 派奖）</td></tr>
+</tbody></table></div>
+<h3>价格拉回记录 pm_price_reset</h3>
+<div class="scroll"><table><thead><tr><th>字段</th><th>说明</th></tr></thead><tbody>
+<tr><td>event_id</td><td>事件</td></tr><tr><td>mode</td><td>自动 / 手动</td></tr><tr><td>deviation</td><td>拉回前最大偏离（百分点）</td></tr><tr><td>prob_before[] / prob_after[]</td><td>拉回前后各选项概率</td></tr><tr><td>operator / created_at</td><td>操作人（自动为系统）/ 时间</td></tr>
+</tbody></table></div>
+<h3>通讯消息扩展 im_msg（接入金刚通讯时）</h3>
+<div class="scroll"><table><thead><tr><th>消息类型</th><th>携带字段</th></tr></thead><tbody>
+<tr><td>pm_card 预测卡片</td><td>event_id、发送人</td></tr><tr><td>pm_trade 晒单</td><td>order_id</td></tr><tr><td>pm_settle 结算通知</td><td>settle_id</td></tr>
+</tbody></table></div>
+
+<h2 id="s6">六、待定事项</h2>
+<ul>
+<li>产品形态：做进金刚通讯，还是独立项目</li>
+<li>手续费率（原型演示按 1%）</li>
+<li>单笔最低 / 最高、单人单事件持仓上限（原型演示 ¥1 / ¥5,000 / ¥20,000）</li>
+<li>自动拉回参数：周期（默认 5 分钟）、触发阈值（默认 3 个百分点）、单事件累计亏损上限（默认 ¥20,000）；H5 是否向用户点明价格参考 Polymarket</li>
+<li>结算是否必须运营人工复核，还是源平台结算后自动派奖</li>
+<li>源平台作废（延期、取消）时的退款口径</li>
+<li>结算币种：人民币、美元、越南盾是否都支持</li>
+<li>接入金刚通讯时：晒单防刷屏阈值、群主能否关闭本群预测</li>
+</ul>
+<div class="foot">内部评审资料 · 请勿外传</div>
+</div>
+</body>
+</html>
