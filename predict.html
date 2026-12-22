@@ -15,6 +15,27 @@ input,select,textarea{font:inherit;color:inherit}
 .otip{margin:10px 0 2px;background:#eff6ff;color:#1e40af;border-radius:8px;padding:8px 10px;font-size:12px;line-height:1.6}.otip b{font-weight:600}
 .avl{display:block;font-style:normal;font-size:11.5px;color:#94a3b8;font-weight:400;margin-top:2px}
 .soldl{display:flex;justify-content:space-between;font-size:12px;color:#64748b;background:#f8fafc;border-radius:6px;padding:6px 8px;margin-top:8px}.soldl b{font-weight:600}
+
+.ctop{display:flex;align-items:center;padding:10px 12px;background:#f2f2f2;border-bottom:1px solid #e5e5e5;position:sticky;top:0;z-index:2}
+.cmsgs{background:#ededed;min-height:calc(100% - 96px);padding:12px 10px 70px}
+.cm{display:flex;gap:8px;margin-bottom:14px;align-items:flex-start}.cm.me{flex-direction:row-reverse}
+.cm .av{width:34px;height:34px;border-radius:6px;color:#fff;display:flex;align-items:center;justify-content:center;font-size:14px;flex:none}
+.cm .cb{max-width:76%;display:flex;flex-direction:column}.cm.me .cb{align-items:flex-end}
+.cm .cn{font-size:11px;color:#888;margin-bottom:3px}
+.bub{background:#fff;border-radius:6px;padding:8px 10px;font-size:14px;line-height:1.45;color:#111}.cm.me .bub{background:#95ec69}
+.cin{position:sticky;bottom:0;display:flex;justify-content:space-between;align-items:center;background:#f7f7f7;border-top:1px solid #e5e5e5;padding:10px 14px;color:#aaa;font-size:13px}.cin b{color:#555;font-size:20px;font-weight:400}
+.kcard{background:#fff;border-radius:10px;padding:10px 12px;width:240px;cursor:pointer;text-align:left;box-shadow:0 1px 2px rgba(0,0,0,.05)}
+.kprev .kcard{width:auto;border:1px solid #e5e7eb;cursor:default;margin-bottom:12px}
+.kh{display:flex;align-items:center;gap:5px;font-size:11px;color:#1652f0;font-weight:600}.kh i{width:14px;height:14px;border-radius:4px;background:#1652f0;display:inline-block}.kh span{color:#94a3b8;font-weight:400}
+.kt{font-size:14px;font-weight:700;color:#0f172a;margin:6px 0 8px;line-height:1.35}
+.kop{display:flex;align-items:center;gap:6px;margin-top:6px;font-size:13px}.kop .n{flex:1;color:#334155;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.kop .p{font-weight:700;color:#0f172a;width:38px;text-align:right}
+.kop button{border:0;border-radius:6px;padding:5px 8px;font-size:12px;font-weight:600;min-width:74px}.kop .by{background:#e8f7ee;color:#16a34a}.kop .bn{background:#fdecec;color:#dc2626}.kop button:disabled{opacity:.45}
+.kst{font-size:13px;color:#475569;background:#f1f5f9;border-radius:6px;padding:7px 8px}
+.kmore{font-size:11px;color:#94a3b8;margin-top:6px}
+.kf{display:flex;justify-content:space-between;font-size:11px;color:#94a3b8;border-top:1px solid #f1f5f9;margin-top:9px;padding-top:7px}
+.ss2{font-size:12px;color:#64748b;margin:4px 0 4px}
+.ck{width:20px;height:20px;border-radius:50%;border:1.5px solid #cbd5e1;display:flex;align-items:center;justify-content:center;font-size:12px;color:#fff}.ck.on{background:#1652f0;border-color:#1652f0}
+.msgin{width:100%;box-sizing:border-box;border:1px solid #e2e8f0;border-radius:8px;padding:9px 10px;font-size:13px;margin:10px 0}
 </style>
 </head>
 <body>
@@ -398,7 +419,7 @@ const KIND=(j,side)=>(side==='买入'?'BUY':'SELL')+j;
 const isBidK=k=>k==='BUY0'||k==='SELL1';
 const uPrice=(j,p0)=>j?1-p0:p0;
 const bb=pl=>pl.bids[0]?.p0, ba=pl=>pl.asks[0]?.p0;
-function px(m,c){const pl=PL(m,c);const b=bb(pl),a=ba(pl);if(b!=null&&a!=null&&a-b<=.1+1e-9)return (a+b)/2;if(pl.last!=null)return pl.last;if(b!=null&&a!=null)return (a+b)/2;return m.srcP}
+function px(m,c){const pl=PL(m,c);const b=bb(pl),a=ba(pl);if(b!=null&&a!=null&&a-b<=CFG.midSpread+1e-9)return (a+b)/2;if(pl.last!=null)return pl.last;if(b!=null&&a!=null)return (a+b)/2;return m.srcP}
 const prob=(m,c,j)=>j?1-px(m,c):px(m,c);
 const buyPx=(m,c,j)=>{const pl=PL(m,c);return j?(bb(pl)!=null?1-bb(pl):null):ba(pl)};
 const sellPx=(m,c,j)=>{const pl=PL(m,c);return j?(ba(pl)!=null?1-ba(pl):null):bb(pl)};
@@ -569,7 +590,7 @@ function bookHTML(m,c,j){
  const asks=lv(j?pl.bids:pl.asks).sort((a,b)=>a[0]-b[0]).slice(0,5).reverse();
  const bids=lv(j?pl.asks:pl.bids).sort((a,b)=>b[0]-a[0]).slice(0,5);
  const b=sellPx(m,c,j),a=buyPx(m,c,j);const last=pl.last==null?null:uPrice(j,pl.last);
- const row=(u,q,cl)=>`<div class="bk ${cl}"><span>${fp(u,c)}</span><span>${q.toFixed(0)}</span><span>${fm(u*q*face,c)}</span></div>`;
+ const row=(u,q,cl)=>`<div class="bk ${cl}" data-a="bklv" data-m="${m.id}" data-o="${j}" data-v="${u}" data-s="${cl}" style="cursor:pointer"><span>${fp(u,c)}</span><span>${q.toFixed(0)}</span><span>${fm(u*q*face,c)}</span></div>`;
  return `<div class="book"><div class="bk h"><span>价格</span><span>份额</span><span>金额</span></div>${asks.map(([u,q])=>row(u,q,'ask')).join('')||'<div class="bk"><span class="note">暂无卖单</span></div>'}<div class="bk sp"><span>${last!=null?'最新成交 '+fp(last,c):'暂无成交'}</span><span></span><span>${a!=null&&b!=null?'价差 '+fp(a-b,c):''}</span></div>${bids.map(([u,q])=>row(u,q,'bid')).join('')||'<div class="bk"><span class="note">暂无买单</span></div>'}</div>`;
 }
 let toastT;function toast(t){const e=$('#toast');if(!e)return;e.textContent=t;e.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>e.classList.remove('on'),2200)}
@@ -587,7 +608,7 @@ const curChip=()=>`<span class="bal">${S.cur} ${fm(MEA().cash[S.cur],S.cur)}</sp
 function h5Body(){
  const v=A.view;
  if(v==='home')return `<div class="top"><div class="logo"><i></i>金刚预测</div><div class="sp"></div>${curChip()}</div><input class="srch" id="srchI" placeholder="搜索事件、选项" value="${esc(A.q||'')}"><div class="cats">${CATS.map(x=>`<button class="${x===A.cat?'on':''}" data-a="cat" data-v="${x}">${x}</button>`).join('')}</div><div class="feed" id="feed">${homeList()}</div>`;
- if(v==='detail')return detailBody();if(v==='port')return portBody();if(v==='order')return orderBody();if(v==='notice')return noticeBody();return '';
+ if(v==='chat')return chatBody();if(v==='detail')return detailBody();if(v==='port')return portBody();if(v==='order')return orderBody();if(v==='notice')return noticeBody();return '';
 }
 function back(t){return `<div class="top"><button data-a="back" style="font-size:20px;width:24px">‹</button><div style="flex:1;font-weight:700;text-align:center">${t||''}</div><span style="width:24px"></span></div>`}
 function myHold(e,c){const a=MEA();const out=[];e.mids.forEach(id=>[0,1].forEach(j=>{const p=a.pos[id+'|'+c+'|'+j];if(p&&p.sh>0)out.push([S.mk[id],j,p])}));return out}
@@ -683,12 +704,37 @@ function repriceBody(){
  <div class="note">变动容忍度 1%。指定价格按你的出价成交，不触发此确认。</div></div>`;
 }
 function curBody(){const a=MEA();return `<div class="note" style="margin:0 0 8px">每个币种是独立的盘口与持仓，切换后首页、详情、持仓都按所选币种显示。</div>`+CURS.map(c=>`<div class="li" data-a="setCur" data-v="${c}"><div class="ic" style="background:${c===S.cur?'var(--bl)':'#94a3b8'};width:34px;height:34px;font-size:11px">${c}</div><div class="l"><div class="tt">${CUR[c].name}（${c}）</div><div class="ss">每份猜中兑付 ${fm(CUR[c].face,c)}</div></div><div class="r"><b>${fm(a.cash[c],c)}</b></div></div>`).join('')}
+
+/* ========== 分享到金刚 / 金刚群聊卡片 ========== */
+const CONVS=[{id:'g1',n:'金刚体育交流群',g:1,cnt:128,cl:'#1652f0'},{id:'g2',n:'NBA 球迷群',g:1,cnt:56,cl:'#ea580c'},{id:'g3',n:'预测玩家群',g:1,cnt:342,cl:'#16a34a'},{id:'f1',n:'阿杰',cl:'#7c3aed'},{id:'f2',n:'老王',cl:'#0891b2'}];
+const CHAT={g1:[{u:'阿杰',t:'今晚湖人勇士谁赢？'},{u:'老王',t:'勇士主场，我押勇士'},{u:'阿杰',card:'nba-lal-gsw'},{u:'小北',t:'AI 这个也挺有意思'},{u:'小北',card:'ai-best'},{u:'老王',card:'btc15-1'}],g2:[],g3:[],f1:[],f2:[]};
+const convOf=id=>CONVS.find(x=>x.id===id);
+function shareBody(s){const e=S.ev[s.eid];const sel=s.sel||[];
+ return `<div class="kprev">${kCard(e.id,true)}</div>
+ <div class="ss2">选择会话</div>${CONVS.map(v=>`<div class="li" data-a="shareSel" data-v="${v.id}"><div class="ic" style="background:${v.cl};width:34px;height:34px;font-size:13px">${v.n[0]}</div><div class="l"><div class="tt">${esc(v.n)}</div><div class="ss">${v.g?'群聊 · '+v.cnt+' 人':'好友'}</div></div><div class="ck ${sel.includes(v.id)?'on':''}">${sel.includes(v.id)?'✓':''}</div></div>`).join('')}
+ <input class="msgin" id="shMsg" placeholder="说点什么（选填）" value="${esc(s.msg||'')}">
+ <button class="cta" data-a="shareSend" ${sel.length?'':'disabled'}>发送${sel.length?'（'+sel.length+'）':''}</button>
+ <div class="chips" style="margin-top:10px"><button data-a="shareDo" data-v="链接已复制">复制链接</button></div>`}
+function kCard(eid,preview){const e=S.ev[eid];const c=S.cur;let rows='';
+ const st=e.status==='resolved'||(e.mids.every(id=>S.mk[id].status==='resolved'));
+ if(isBinEv(e)){const m=S.mk[e.mids[0]];const open=isOpen(m);
+  if(m.status==='resolved')rows=`<div class="kst">已结算 · 结果「${esc(m.result==='half'?'50-50':m.outs[m.result])}」</div>`;
+  else rows=[0,1].map(j=>`<div class="kop"><span class="n">${esc(m.outs[j])}</span><span class="p">${pct(prob(m,c,j))}</span><button class="${j?'bn':'by'}" ${preview?'':`data-a="kbuy" data-m="${m.id}" data-o="${j}"`} ${open?'':'disabled'}>买 ${bpx(m,j)}</button></div>`).join('')}
+ else{const ms=e.mids.map(id=>S.mk[id]).filter(m=>m.status!=='resolved').sort((a,b)=>px(b,c)-px(a,c)).slice(0,2);
+  rows=ms.map(m=>`<div class="kop"><span class="n">${esc(m.label)}</span><span class="p">${pct(prob(m,c,0))}</span><button class="by" ${preview?'':`data-a="kbuy" data-m="${m.id}" data-o="0"`} ${isOpen(m)?'':'disabled'}>是 ${bpx(m,0)}</button></div>`).join('')+(e.mids.length>2?`<div class="kmore">共 ${e.mids.length} 个选项，点击查看全部</div>`:'')}
+ const [t]=CATC[e.cat]||['?'];
+ return `<div class="kcard" ${preview?'':`data-a="kcard" data-e="${e.id}"`}><div class="kh"><i></i>金刚预测<span>· ${esc(e.cat)}</span></div><div class="kt">${esc(e.title)}</div>${rows}<div class="kf"><span>${fvol(evVol(e,c),c)} 交易量</span><span>${evStatusTxt(e)}</span></div></div>`}
+function chatBody(){const v=convOf(A.p.conv||'g1');const ms=CHAT[v.id];
+ return `<div class="ctop"><button data-a="back" style="font-size:20px;width:24px">‹</button><div style="flex:1;text-align:center;font-weight:600">${esc(v.n)}${v.g?'（'+v.cnt+'）':''}</div><span style="width:24px;text-align:right">···</span></div>
+ <div class="cmsgs">${ms.map(x=>{const me=x.u==='我';return `<div class="cm ${me?'me':''}"><div class="av" style="background:${me?'#1652f0':'#94a3b8'}">${x.u[0]}</div><div class="cb">${me||!v.g?'':`<div class="cn">${esc(x.u)}</div>`}${x.card?kCard(x.card):`<div class="bub">${esc(x.t)}</div>`}${x.card&&x.t?`<div class="bub" style="margin-top:6px">${esc(x.t)}</div>`:''}</div></div>`}).join('')}</div>
+ <div class="cin"><span>说点什么…</span><b>＋</b></div>`}
 function sheetHTML(){
  const s=S.sheet;if(!s)return '';let t='',b='';
  if(s.type==='trade'){t=S.form.side==='卖出'?'卖出':'下单';b=tradeForm()}
  if(s.type==='reprice'){t='价格已变化';b=repriceBody()}
  if(s.type==='cur'){t='选择币种';b=curBody()}
- if(s.type==='share'){t='分享';b=`<div class="ev-t" style="font-size:13px;color:var(--sub);margin-bottom:10px">${esc(S.ev[s.eid].title)}</div><div class="chips"><button data-a="shareDo" data-v="链接已复制">复制链接</button><button data-a="shareDo" data-v="海报已生成">生成海报</button></div>`}
+ if(s.type==='share'){t='分享到金刚';b=shareBody(s)}
+ if(s.type==='trade'&&S.form.ctx&&S.form.ctx.chat){t=`<span style="font-size:15px">下注</span><button data-a="kfull" style="font-size:12px;color:var(--bl);margin-left:8px;font-weight:500">查看完整事件 ›</button>`}
  return `<div class="mask" data-a="close"></div><div class="sheet"><div class="sh"><div class="t">${t}</div><button class="x" data-a="close">×</button></div><div class="sbd" id="sbd">${b}</div></div>`;
 }
 function phone(inner){return `<div class="phone"><div class="sbar"><span id="clk">${pad(new Date().getHours())}:${pad(new Date().getMinutes())}</span><span>5G 88%</span></div>${inner}${sheetHTML()}<div class="toast" id="toast"></div></div>`}
@@ -801,7 +847,7 @@ function surface(){return S.page.split('-')[0]}
 function render(){
  const sf=surface();const keep={};document.querySelectorAll('#scr,#bmain,#sbd').forEach(e=>keep[e.id]=e.scrollTop);const catX=document.querySelector('.cats')?.scrollLeft||0;
  let h='';
- if(sf==='h')h=phone(`<div class="scr" id="scr">${h5Body()}</div>${A.view==='detail'||A.view==='order'?'':tabbar()}`);
+ if(sf==='h')h=phone(`<div class="scr" id="scr">${h5Body()}</div>${A.view==='detail'||A.view==='order'||A.view==='chat'?'':tabbar()}`);
  if(sf==='b')h=`<div class="deskwrap">${bScreen()}</div>`;
  $('#stage').innerHTML=h;
  Object.entries(keep).forEach(([k,v])=>{const e=document.getElementById(k);if(e)e.scrollTop=v});{const cs=document.querySelector('.cats'),on=cs&&cs.querySelector('.on');if(cs){cs.scrollLeft=catX;if(on&&(on.offsetLeft<cs.scrollLeft||on.offsetLeft+on.offsetWidth>cs.scrollLeft+cs.clientWidth))cs.scrollLeft=on.offsetLeft-cs.clientWidth/2+on.offsetWidth/2}}
@@ -850,11 +896,11 @@ const fmtP=v=>(v<.04||v>.96)?(+v).toFixed(3):(+v).toFixed(2);
 document.addEventListener('click',ev=>{
  const t=ev.target.closest('[data-a]');if(!t||t.disabled)return;
  const a=t.dataset.a,d=t.dataset;
- if(['buy','sell','share','order','fside','foi','famt','rng','bj','cancel','selm','fsh','fstep','fbest','ftype','curSheet','setCur'].includes(a))ev.stopPropagation();
+ if(['kbuy','shareSel','buy','sell','share','order','fside','foi','famt','rng','bj','cancel','selm','fsh','fstep','fbest','ftype','curSheet','setCur'].includes(a))ev.stopPropagation();
  switch(a){
  case 'cat':A.cat=d.v;render();break;
  case 'detail':A.p={eid:d.e};A.view='detail';S.sheet=null;render();$('#scr')&&($('#scr').scrollTop=0);break;
- case 'back':A.view=A.view==='order'?'port':'home';render();break;
+ case 'back':if(A.view==='detail'&&A.p.from==='chat'){A.view='chat';A.p={conv:A.p.conv}}else A.view=A.view==='order'?'port':'home';render();break;
  case 'tab':A.view=d.v;A.p={};if(d.v==='notice')S.unread=0;render();break;
  case 'ptab':A.p.tab=d.v;render();break;
  case 'rng':A.rng=d.v;render();break;
@@ -879,6 +925,12 @@ document.addEventListener('click',ev=>{
  case 'rpback':S.sheet={type:'trade'};render();break;
  case 'share':S.sheet={type:'share',eid:d.e};render();break;
  case 'shareDo':S.sheet=null;render();toast(d.v);break;
+ case 'shareSel':{const s=S.sheet;s.msg=($('#shMsg')||{}).value||'';s.sel=s.sel||[];const i=s.sel.indexOf(d.v);if(i>=0)s.sel.splice(i,1);else s.sel.push(d.v);render();break}
+ case 'shareSend':{const s=S.sheet;const msg=(($('#shMsg')||{}).value||'').trim();s.sel.forEach(id=>CHAT[id].push({u:'我',card:s.eid,t:msg}));const first=s.sel[0];const n=s.sel.length;S.sheet=null;A.view='chat';A.p={conv:first};render();toast(`已发送到 ${n} 个会话`);break}
+ case 'kcard':{const e=S.ev[d.e];const ms=e.mids.map(id=>S.mk[id]).filter(m=>isOpen(m)).sort((a,b)=>px(b,S.cur)-px(a,S.cur));if(!ms.length){A.view='detail';A.p={eid:e.id,from:'chat',conv:A.p.conv};render();break}openTrade(ms[0].id,0,'买入',{channel:'金刚群聊',chat:1});break}
+ case 'bklv':{const m=S.mk[d.m];const j=+d.o;const p=PS(MEA(),m.id,S.cur,j);const side=d.s==='bid'&&p.sh-p.locked>0?'卖出':'买入';openTrade(m.id,j,side,{channel:'事件详情'});S.form.type='限价';S.form.price=fmtP(+d.v);if(side==='买入')S.form.sh='100';render();break}
+ case 'kbuy':openTrade(d.m,d.o,'买入',{channel:'金刚群聊',chat:1});break;
+ case 'kfull':{const eid=S.mk[S.form.mid].eid;S.sheet=null;A.p={eid,from:'chat',conv:A.p.conv};A.view='detail';render();break}
  /* B 端 */
  case 'bnav':S.b.view=d.v;S.b.p={};render();break;
  case 'bflt':S.b.flt=d.v;render();break;
@@ -990,6 +1042,9 @@ const PAGES=[
  {g:'H5',k:'h-detail',n:'事件详情（二选一 · 盘口）',go:()=>{A.view='detail';A.p={eid:'nba-lal-gsw'};A.bj=0}},
  {g:'H5',k:'h-multi',n:'事件详情（多选）',go:()=>{A.view='detail';A.p={eid:'epl-ars-che'}}},
  {g:'H5',k:'h-btc',n:'BTC 15 分钟（提前封盘）',go:()=>{A.view='detail';A.p={eid:S.btc.cur}}},
+ {g:'H5',k:'h-share',n:'分享到金刚',go:()=>{A.view='detail';A.p={eid:'nba-lal-gsw'};S.sheet={type:'share',eid:'nba-lal-gsw',sel:['g1']}}},
+ {g:'H5',k:'h-chat',n:'金刚群聊 · 分享卡片',go:()=>{A.view='chat';A.p={conv:'g1'}}},
+ {g:'H5',k:'h-chat-trade',n:'群聊卡片 · 半屏下注',go:()=>{A.view='chat';A.p={conv:'g1'};openTrade(nbm().id,0,'买入',{channel:'金刚群聊',chat:1});S.form.amt=String(50*CUR[S.cur].face)}},
  {g:'H5',k:'h-trade',n:'下单 · 立即成交',go:()=>{A.view='detail';A.p={eid:'nba-lal-gsw'};S.form={mid:nbm().id,c:S.cur,j:0,side:'买入',type:'市价',amt:String(100*CUR[S.cur].face),sh:'',price:'',ctx:{channel:'事件详情'}};S.sheet={type:'trade'}}},
  {g:'H5',k:'h-limit',n:'下单 · 指定价格',go:()=>{A.view='detail';A.p={eid:'nba-lal-gsw'};const m=nbm();S.form={mid:m.id,c:S.cur,j:0,side:'买入',type:'限价',amt:'',sh:'200',price:tk((bb(PL(m,S.cur))??m.srcP)-.01).toFixed(2),ctx:{channel:'事件详情'}};S.sheet={type:'trade'}}},
  {g:'H5',k:'h-reprice',n:'价格变化二次确认',go:()=>{A.view='detail';A.p={eid:'nba-lal-gsw'};S.form={mid:nbm().id,c:S.cur,j:0,side:'买入',type:'市价',amt:String(200*CUR[S.cur].face),sh:'',price:'',ctx:{channel:'事件详情'}};const neu=est(S.form);const old={sh:r2(neu.sh*1.05),amt:neu.amt,avg:neu.avg/1.05};S.form.q=old;S.sheet={type:'reprice',old,neu}}},
@@ -1015,26 +1070,29 @@ function go(k){const p=PAGES.find(x=>x.k===k);S.page=k;if(k!=='h-vnd')S.cur='CNY
 function specKey(){
  const sf=surface();
  if(sf==='b'){if(S.b.view==='edit')return S.b.p.eid?'b-eedit':'b-edit';return 'b-'+S.b.view}
- if(S.sheet)return S.sheet.type==='cur'?'h-cur':S.sheet.type==='reprice'?'h-reprice':S.sheet.type==='share'?'h-detail':S.form.side==='卖出'?'h-sell':S.form.type==='限价'?'h-limit':'h-trade';
+ if(S.sheet)return S.sheet.type==='cur'?'h-cur':S.sheet.type==='reprice'?'h-reprice':S.sheet.type==='share'?'h-share':S.form&&S.form.ctx&&S.form.ctx.chat?'h-chat-trade':S.form.side==='卖出'?'h-sell':S.form.type==='限价'?'h-limit':'h-trade';
  const v=A.view;if(v==='detail'){const e=S.ev[A.p.eid];return e.btc?'h-btc':isBinEv(e)?'h-detail':'h-multi'}
  if(v==='port')return {hold:'h-port',open:'h-open',orders:'h-orders',done:'h-done'}[A.p.tab||'hold'];
- return {home:'h-home',order:'h-order',notice:'h-notice'}[v];
+ return {home:'h-home',order:'h-order',notice:'h-notice',chat:'h-chat'}[v];
 }
 const NEW='<span class="tbd" style="color:#1652f0;background:#eef3ff">v1.4</span>';
 const SPEC={
- 'h-home':`<h3>首页</h3><p>金刚预测按独立项目设计 ${NEW}：账户、登录、币种与资金由金刚通讯提供，本产品对接。交易机制与 Polymarket 一致：订单簿撮合，用户之间互相成交，平台不当对手方。首期不收手续费，之后对吃单收费、挂单免费。不做消息通知。</p><h4>币种 ${NEW}</h4><ul><li>支持人民币、美元、越南盾、港币、新台币，每个币种一套独立盘口（分池）。</li><li>每个用户只有一个币种，取自金刚通讯账户，不能切换；用户只看到和交易所属币种池。顶部显示所属币种余额。</li><li>价格按面值显示：人民币 ¥1、美元 $1、港币 HK$1、新台币 NT$1、越南盾 ₫1,000 为一份的兑付面值，概率 0.47 在越南盾池显示 ₫470（见左侧「越南盾用户视角」）。</li></ul><h4>事件卡片</h4><ul><li>二选一：概率仪表盘 + 两个买入按钮（当前最优买入价）。</li><li>多选：概率最高的 2 个选项，各带「是」「否」；各选项独立，概率合计不一定为 100%。</li><li>概率 = 所属币种池买一卖一中间价；价差大于 0.10 时取最新成交价。</li><li>搜索按标题、选项名匹配；热门按交易量排序，分钟级事件置顶。下架事件不展示。</li></ul><h4>分类</h4><ul><li>热门 + 各大类，超出一屏时可左右滑动；选中项自动滚入可视区。</li></ul><h4>底部导航</h4><ul><li>首页 / 持仓。</li></ul>`,
- 'h-detail':`<h3>事件详情（二选一 · 盘口）</h3><ul><li>走势图、24 小时涨跌、时间范围切换，均为所属币种池。</li><li>盘口：卖单在上、买单在下各 5 档，中间是最新成交价与价差；可按第一 / 第二个结果查看。</li><li>我的持仓（含挂单冻结）、最近成交（昵称脱敏，做市账户显示「做市」）。</li><li>规则与结算：规则译自源平台；跟随 Polymarket 最终结果自动结算，不人工改判；50-50 每份兑付面值的一半。</li><li>单场比赛开赛前 5 分钟封盘（可配置），开赛时间取自 Polymarket；封盘时撤销全部挂单。</li></ul>`,
+ 'h-home':`<h3>首页</h3><p>金刚预测按独立项目设计 ${NEW}：账户、登录、币种与资金由金刚通讯提供，本产品对接。交易机制与 Polymarket 一致：订单簿撮合，用户之间互相成交，平台不当对手方。首期不收手续费，之后对吃单收费、挂单免费。不做消息通知。</p><h4>币种 ${NEW}</h4><ul><li>支持人民币、美元、越南盾、港币、新台币，每个币种一套独立盘口（分池）。</li><li>每个用户只有一个币种，取自金刚通讯账户，不能切换；用户只看到和交易所属币种池。顶部显示所属币种余额。</li><li>价格按面值显示：人民币 ¥1、美元 $1、港币 HK$1、新台币 NT$1、越南盾 ₫1,000 为一份的兑付面值，概率 0.47 在越南盾池显示 ₫470（见左侧「越南盾用户视角」）。</li></ul><h4>事件卡片</h4><ul><li>二选一：概率仪表盘 + 两个买入按钮（当前最优买入价）。</li><li>多选：概率最高的 2 个选项，各带「是」「否」；各选项独立，概率合计不一定为 100%。</li><li>概率见下方「概率计算」。</li><li>搜索按标题、选项名匹配；热门按交易量排序，分钟级事件置顶。下架事件不展示。</li></ul><h4>分类</h4><ul><li>热门 + 各大类，超出一屏时可左右滑动；选中项自动滚入可视区。</li></ul><h4>概率计算</h4><p>概率就是该结果每份的市场价格占兑付面值的比例：每份猜中兑付 1 个面值，价格 0.47 即表示市场认为有 47% 的可能发生。取自用户所属币种池自己的盘口，不直接使用 Polymarket 的概率。按以下顺序取值，命中即止：</p><ol><li>买一价、卖一价都存在，且卖一 − 买一 ≤ 0.10（后台可配置）：取中间价 (买一 + 卖一) ÷ 2。例：买一 0.46、卖一 0.48 → 0.47，显示 47%。</li><li>价差 > 0.10：中间价不可信，取该币种池最近一笔成交价。例：买一 0.20、卖一 0.80，最近成交 0.62 → 显示 62%。</li><li>价差 > 0.10 且该币种池从未成交：仍取中间价。</li><li>盘口无买单或无卖单（如刚上架、做市尚未报价）：取 Polymarket 同步的源价格。</li></ol><ul><li>正常运营时做市账户持续双边报价、价差约 2 分，绝大多数情况落在第 1 条。</li><li>「否」的概率 = 1 − 「是」的概率；二选一事件第二个结果同理。</li><li>多选事件每个选项是独立的是 / 否市场，各自按上述规则计算，合计不一定为 100%。</li><li>同一事件在不同币种池的盘口独立，显示概率可能略有差异。</li><li>按钮上的价格不是概率，是立即买入实际要付的价格（卖一价）；卖出页显示的是买一价。</li><li>首页、详情、走势图、持仓现价都用这个口径，随盘口变化实时刷新。</li></ul><h4>底部导航</h4><ul><li>首页 / 持仓。</li></ul>`,
+ 'h-detail':`<h3>事件详情（二选一 · 盘口）</h3><ul><li>走势图、24 小时涨跌、时间范围切换，均为所属币种池。</li><li>盘口：展示当前选中结果在本币种池里正在排队的全部挂单，让用户看清现在能以什么价格买到或卖出、每个价位有多少份。<ul><li>上半部分是卖单（有人要卖，价格从低到高，最下面一行是卖一，即立即买入能买到的最低价）；下半部分是买单（有人要买，价格从高到低，最上面一行是买一，即立即卖出能卖到的最高价）。各显示 5 档，每档显示价格、份额、该档金额（价格 × 份额 × 面值）。</li><li>中间一行显示最新成交价与价差（卖一 − 买一）。价差越小，市场越活跃，买卖损耗越小。</li><li>可切换查看第一 / 第二个结果的盘口；两边互为镜像：「是」的卖单价 = 1 − 「否」的买单价。多选事件显示当前选中选项的盘口。</li><li>挂单来自普通用户和平台做市账户，盘口不区分来源。点击某一档：打开下单面板并切到「指定价格」，价格带入该档；点卖单档为买入，点买单档时有可卖份额则为卖出、否则为买入。</li><li>盘口是只读展示，用户不能在盘口上直接操作他人的挂单。</li></ul></li><li>我的持仓（含挂单冻结）、最近成交（昵称脱敏，做市账户显示「做市」）。</li><li>规则与结算：规则译自源平台；跟随 Polymarket 最终结果自动结算，不人工改判；50-50 每份兑付面值的一半。</li><li>单场比赛开赛前 5 分钟封盘（可配置），开赛时间取自 Polymarket；封盘时撤销全部挂单。</li></ul>`,
  'h-multi':`<h3>事件详情（多选）</h3><ul><li>每个选项是一个独立的是 / 否市场：可以买某个选项「是」，也可以买「否」。</li><li>选项列表每行：概率、「是」买入价、「否」买入价；点选项行切换下方盘口。</li><li>单个选项可提前结算（如球队被淘汰判「否」），其余选项照常交易。</li><li>源平台新增选项时自动同步为新的独立市场。</li><li>冠军盘不做关联比赛暂停；不适合继续交易时运营在后台下架。</li></ul>`,
  'h-btc':`<h3>BTC 15 分钟涨跌</h3><ul><li>每轮起止时间、开盘价与 Polymarket 对应轮次完全一致，按模板逐轮自动上架。</li><li>每轮结束前 60 秒封盘（可配置，演示 12 秒），封盘时撤单。</li><li>做市账户每 5 秒按源价格重新报价。</li><li>按源平台结果自动结算。</li></ul>`,
  'h-trade':`<h3>下单 · 立即成交（市价）</h3><ul><li>用户侧文案：类型切换显示「立即成交 / 指定价格」；下方常驻提示条说明当前方式。</li><li>买入填金额，卖出填份额；按盘口从最优价逐档成交。</li><li>当前选择的结果没有持仓时，不展示「卖出」，只能买入。</li><li>价格保护：最差成交价不超过最优价 ±0.10（可配置），超出部分自动取消；试算显示最差成交价与保护上限。</li><li>单笔最大：人民币 ¥20,000、美元 $3,000、港币 HK$20,000、新台币 NT$100,000、越南盾 ₫60,000,000；最小一个面值（可配置）。</li><li>自成交保护：与自己的挂单相对时，撤销旧挂单，不与自己成交。</li><li>确认时成交均价变化超过 1%（可配置）或可成交份额变少时二次确认。</li><li>首期不收手续费。</li></ul>`,
  'h-limit':`<h3>下单 · 指定价格（限价）</h3><ul><li>用户侧文案：买入叫「指定价格买入」，卖出叫「挂单卖出」；订单记录显示「指定价格 ¥0.40」。</li><li>提示条：买入「价格到了自动买入，没到就一直等」，卖出「把份额挂出去，等别人按你的价格买走」，并用当前价举例，说明冻结与撤销。</li><li>价格按面值比例填写（0.001–0.999）；变动单位 0.01，价格低于 0.04 或高于 0.96 时为 0.001（与 Polymarket 一致）。</li><li>能成交的部分立即成交，剩余挂在盘口；买单冻结资金，卖单冻结份额。</li><li>单人最多挂单 50 笔（可配置）；单笔最大额同市价单。</li><li>挂单在「持仓 · 挂单」撤单；封盘、结算、下架、源数据中断时自动撤单，冻结立即释放。</li></ul>`,
  'h-reprice':`<h3>价格变化二次确认</h3><ul><li>仅市价单：确认时重新试算，成交均价变化超过阈值或可成交份额减少时弹出。</li><li>展示原 → 新的成交均价、份额、猜中可得 / 预计到账。</li></ul>`,
  'h-sell':`<h3>卖出</h3><ul><li>市价卖出按买单逐档成交（同样有价格保护）；限价卖出挂单等待买家。</li><li>可卖份额 = 持有份额 − 挂单冻结份额。</li><li>本次盈亏按持仓平均成本计算。</li></ul>`,
- 'h-port':`<h3>持仓</h3><ul><li>发生过部分卖出的持仓，卡片下方提示已卖出份额与已实现盈亏，每笔卖出明细在「已结算」查看。</li><li>按所属币种显示；汇总：持仓市值、可用余额、挂单冻结、浮动盈亏。</li><li>按「市场 + 结果」合并持仓；操作卖出、加仓。下架事件显示「已下架，等待结算」。</li></ul>`,
+ 'h-port':`<h3>持仓</h3><h4>汇总卡（只统计所属币种）</h4><ul><li>持仓市值 = Σ 每个持仓的「持有份额 × 现价 × 面值」。现价取该结果当前显示概率（见首页「概率计算」）。这是按市场价估算的价值，实际立即卖出按买一价成交，到账可能略低。</li><li>可用余额 = 金刚通讯账户中该币种当前可用于下单的余额。已扣除挂单买入冻结的资金；卖出回收、结算兑付到账后实时增加。</li><li>挂单冻结 = Σ 未成交挂单买入的「出价 × 剩余份额 × 面值」。这部分钱仍属于用户，但暂时不能用；撤单、封盘或结算撤单后退回可用余额。挂单卖出冻结的是份额，不计入此处，在持仓卡片的份额旁显示「冻结 N」。</li><li>浮动盈亏 = 持仓市值 − 当前持仓成本合计。持仓成本 = 持有份额 × 持仓均价 × 面值。只反映仍持有份额按现价计算的未实现盈亏；已经卖出或结算的部分计入「已结算」的已实现盈亏，不在这里。</li></ul><h4>持仓卡片</h4><ul><li>发生过部分卖出的持仓，卡片下方提示已卖出份额与已实现盈亏，每笔卖出明细在「已结算」查看。</li><li>按「市场 + 结果」合并持仓；操作卖出、加仓。下架事件显示「已下架，等待结算」。</li></ul>`,
  'h-open':`<h3>挂单 / 撤单</h3><ul><li>分两种：挂单买入（出价等别人卖给你，冻结资金）、挂单卖出（把持仓份额挂出去等别人买，冻结份额），卡片用标签区分；卖出类显示挂出份额、已卖出，买入类显示想买份额、已买到。</li><li>所有未完全成交的限价单：方向、结果、委托价、委托份额、已成交、冻结金额或份额。</li><li>撤单后立即释放冻结。</li><li>自动撤单场景：封盘、结算、下架、源数据中断暂停、自成交保护；订单状态显示撤单原因。</li></ul>`,
  'h-orders':`<h3>订单记录</h3><ul><li>每笔市价单、限价单一条，显示类型、委托价、已成交份额、均价、状态（挂单中 / 部分成交 / 全部成交 / 部分成交 · 余量已取消 / 未成交（超出价格保护）/ 已撤单 / 各类自动撤单）。</li></ul>`,
  'h-order':`<h3>订单详情</h3><ul><li>订单号、事件、币种、方向、类型与委托价（市价单显示价格保护范围）、委托、已成交、成交均价、成交金额、手续费（首期为 0）、渠道、时间、状态。</li><li>有剩余挂单时可直接撤销；成交明细逐笔列出。</li></ul>`,
  'h-done':`<h3>已结算</h3><ul><li>按笔记录已经落袋的盈亏，时间倒序，顶部汇总累计已实现盈亏：</li><li>卖出记录：每一笔有成交的卖出订单一条（立即卖出或挂单卖出），显示卖出份额、回收、盈亏（按卖出时持仓均价计算）；部分卖出也在此单独可查，点击进入订单详情。</li><li>结算记录：事件结算时仍持有的份额一条，显示结算份额、兑付、盈亏；结算前已全部卖出的不再生成结算记录。</li><li>卖出即结清：已全部卖出的持仓，兑付显示「无需兑付」，已实现盈亏即最终盈亏，不再等待事件结果；结果未出时显示「未公布」。部分卖出仍持有的，兑付显示「剩余 X 份待结算」。</li><li>发生过卖出或已结算的持仓：部分卖出仍持有、已全部卖出、已结算猜中 / 未中 / 50-50。</li><li>显示卖出份额与回收、兑付、已实现盈亏；盈亏口径按持仓平均成本。</li></ul>`,
+ 'h-share':`<h3>分享到金刚 ${NEW}</h3><ul><li>入口：事件详情右上角「分享」。弹出「分享到金刚」半屏弹窗。</li><li>弹窗顶部是卡片预览，与群里展示的卡片一致。</li><li>会话列表取自金刚通讯的最近会话（群聊显示人数，好友显示「好友」），可多选；可填一句留言（选填）。</li><li>「发送（N）」：调用金刚通讯发送接口，把卡片发到所选会话，留言作为紧跟卡片的文字消息。发送后跳转到第一个所选会话，提示「已发送到 N 个会话」。</li><li>保留「复制链接」，链接打开即事件详情页。</li><li>卡片只带事件，不带分享人的持仓、金额或盈亏。</li></ul>`,
+ 'h-chat':`<h3>金刚群聊 · 分享卡片 ${NEW}</h3><p>群聊界面属于金刚通讯，原型仅为示意；卡片内容由金刚预测提供。</p><h4>卡片内容</h4><ul><li>品牌行：金刚预测 · 大类。</li><li>标题：事件标题。</li><li>二选一事件：两个结果各一行，显示名称、概率、买入按钮（按钮上是当前卖一价）。</li><li>多选事件：概率最高的 2 个选项，每行显示「是」的概率和买入价；超过 2 个选项时提示「共 N 个选项，点击查看全部」。</li><li>底部：交易量、封盘倒计时或状态。</li></ul><h4>数据与状态</h4><ul><li>价格和概率按查看人所属币种池实时显示，不是发送时的快照；同一张卡片在不同币种用户眼里金额单位不同。</li><li>已封盘或暂停：按钮置灰，底部显示状态。</li><li>已结算：不显示按钮，显示「已结算 · 结果「X」」。</li><li>已下架：显示「已下架」，不可点击下注。</li></ul><h4>点击</h4><ul><li>点结果行上的买入按钮：在群聊内弹出半屏下注，并选中该结果。</li><li>点卡片其他区域：弹出半屏下注，默认选中概率最高的结果。</li><li>事件不可交易时：打开事件详情页。</li></ul>`,
+ 'h-chat-trade':`<h3>群聊卡片 · 半屏下注 ${NEW}</h3><ul><li>在金刚通讯群聊页内以半屏 H5 弹出，不离开群聊；下单面板与事件详情里的下单完全一致（买入 / 卖出、立即成交 / 指定价格、提示条、价格保护、二次确认）。</li><li>标题栏：「下注」+「查看完整事件 ›」，点后进入事件详情页，返回时回到群聊。</li><li>下单成功后提示成交结果，关闭半屏仍停留在群聊；订单渠道记为「金刚群聊」，在订单记录和订单详情中可见。</li><li>下单前由金刚通讯完成登录态校验，未登录时拉起金刚通讯登录。</li><li>只在半屏内交易，不在群里自动发送任何下单消息（晒单默认关闭）。</li></ul>`,
  'b-sync':`<h3>事件同步池</h3><ul><li>事件信息每 5 分钟同步；价格与市场状态每 30 秒同步（可配置）。</li><li>开赛时间首期只取 Polymarket，改期后封盘时间同步，已封盘的比赛改期到更晚时重新开盘。二期接入竞品交叉校验（建议 Kalshi、球速体育）。</li><li>自动上架：分类白名单、源交易量 ≥ $50K、未命中屏蔽、单场比赛已取得开赛时间；机器翻译直接上线，5 个币种池同时开盘。</li><li>源规则更新：重新机翻覆盖，提示运营复查。</li></ul>`,
  'b-edit':`<h3>审核上架</h3><ul><li>多选事件拆为每个选项一个独立的是 / 否市场。</li><li>可改：标题、分类、选项译名、规则译文措辞、封盘提前量、做市参数（对 5 个币种池同时生效）。</li><li>结算来源与判定口径跟随源平台，不可改。上架二次确认并记录。</li></ul>`,
  'b-eedit':`<h3>编辑已上架事件</h3><ul><li>源规则更新时顶部提示复查译文，保存即视为已复查。</li><li>修改做市参数后 5 个币种池立即按新参数重新报价。</li><li>保存二次确认，写入操作日志。</li></ul>`,
