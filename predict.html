@@ -36,6 +36,8 @@ input,select,textarea{font:inherit;color:inherit}
 .ss2{font-size:12px;color:#64748b;margin:4px 0 4px}
 .ck{width:20px;height:20px;border-radius:50%;border:1.5px solid #cbd5e1;display:flex;align-items:center;justify-content:center;font-size:12px;color:#fff}.ck.on{background:#1652f0;border-color:#1652f0}
 .msgin{width:100%;box-sizing:border-box;border:1px solid #e2e8f0;border-radius:8px;padding:9px 10px;font-size:13px;margin:10px 0}
+.tipi{display:inline-flex;align-items:center;justify-content:center;width:15px;height:15px;border-radius:50%;border:1px solid #94a3b8;color:#64748b;font-size:10px;margin-left:5px;cursor:pointer;vertical-align:1px}.tipi:hover{border-color:#1652f0;color:#1652f0}
+.tipbox{grid-column:2;background:#eff6ff;color:#1e3a8a;border-radius:8px;padding:10px 12px;font-size:12.5px;line-height:1.7;margin:-4px 0 6px;max-width:620px}
 </style>
 </head>
 <body>
@@ -312,7 +314,7 @@ const SLIP=0.01;           /* 市价单成交均价变化超过 1% 二次确认 
 const PROT=0.10;           /* 市价单最差成交价：最优价 ± 0.10 */
 const FAIL_PAUSE=3;        /* 源数据连续失败 3 次（约 90 秒）暂停交易并撤单 */
 const MAX_OPEN=50;         /* 单人最大挂单数 */
-const CFG={lead:5,lockSec:60,slip:1,prot:.10,fail:3,maxOpen:50,takerFee:0,makerFee:0,devRed:5,midSpread:.10,syncSec:30,mmSyncSec:5,infoMin:5};
+const CFG={mmSkew:.015,mmNearMin:30,mmNearX:2,mmFlowQ:1000,mmFlowMin:5,mmFlowAdd:.01,srcFresh:60,srcJump:.10,settleWarnH:48,lead:5,lockSec:60,slip:1,prot:.10,fail:3,maxOpen:50,takerFee:0,makerFee:0,devRed:5,midSpread:.10,syncSec:30,mmSyncSec:5,infoMin:5};
 const OPER='运营 · admin01';
 const now=Date.now();
 /* 币种：每个币种一套独立订单簿；每份猜中兑付 1 个面值单位 */
@@ -403,6 +405,7 @@ const volNum=v=>{const m=/([\d.]+)\s*([KM]?)/.exec(v)||[0,0,''];return +m[1]*({K
 function slog(type,title,detail){S.slog.unshift({t:Date.now(),type,title,detail});if(S.slog.length>80)S.slog.pop()}
 function audit(action,target,detail){S.audit.unshift({t:Date.now(),op:OPER,action,target,detail:detail||''})}
 function notice(){} /* 不做消息通知 */
+function autoWhy(s){if(s.status!=='待审核')return '';const r=[];if(!S.auto.on)r.push('自动上架已关闭');if(!s.sug)r.push('无法识别分类');else if(!S.auto.cats.includes(s.sug.cat))r.push('分类「'+s.sug.cat+'」不在白名单');if(volNum(s.vol)<S.auto.minVol)r.push('源交易量 '+s.vol+' 低于 $'+(S.auto.minVol/1e3).toFixed(0)+'K');if(s.sug&&(s.sug.cat==='体育'||s.sug.cat==='电竞')&&!s.kick)r.push('未取得开赛时间');return r.length?'未自动上架：'+r.join('；'):''}
 function autoOK(s){return S.auto.on&&!s.block&&s.status==='待审核'&&s.sug&&S.auto.cats.includes(s.sug.cat)&&volNum(s.vol)>=S.auto.minVol&&(s.sug.cat!=='体育'&&s.sug.cat!=='电竞'||s.kick)}
 function listFromSync(s,v,how){
  const g=Object.assign({},s.sug,v||{});const id='ev-'+s.id;
@@ -498,8 +501,16 @@ function mmQuoteC(m,c){
  if(S.sync.down){pl.mmWhy='源数据中断，暂停报价';return}if(!isOpen(m)){pl.mmWhy='市场未在交易';return}
  const L=S.mm.lim[c];const capFull=mmUsed(c)>=L.capital;const evFull=evExposure(e,c)>=L.ev;const onlySell=capFull||evFull;
  const ps=mmPos(m,c);const a=acc(MMU);const y=PS(a,m.id,c,0),n=PS(a,m.id,c,1);let why=capFull?'资金额度用满，只挂卖单':evFull?'事件敞口达上限，只挂卖单':'报价中';
+ /* 新定价：公允价 F = 源中间价；库存偏移得参考价 R；按临近封盘、单边冲击加宽半价差 H */
+ const F=m.srcP;if(m.lastQ&&m.lastQ[c]!=null&&Math.abs(F-m.lastQ[c])>CFG.srcJump){m.lastQ[c]=F;pl.mmWhy='源价格单次跳变超过阈值，暂停报价一轮';return}(m.lastQ=m.lastQ||{})[c]=F;const qn=Math.max(-1,Math.min(1,ps.I/cf.cap));const sk=Math.min(CFG.mmSkew,cf.spread*.75);const R=F-sk*qn*4*F*(1-F);
+ let H=cf.spread/2;const tags=[];
+ if(!e.btc&&lockAt(e)-Date.now()<CFG.mmNearMin*60e3){H*=CFG.mmNearX;tags.push('临近封盘加宽')}
+ const since=Date.now()-CFG.mmFlowMin*60e3;const net=S.fills.filter(f=>f.mid===m.id&&f.c===c&&f.t>=since&&f.taker!=='mm').reduce((s,f)=>s+((f.j===0)===(f.side==='买入')?f.q:-f.q),0);
+ if(Math.abs(net)>=CFG.mmFlowQ){H+=CFG.mmFlowAdd;tags.push('单边冲击加宽')}
+ pl.mmRef=R;pl.mmH=H;pl.mmTags=tags;
+ const ft=(x,d)=>{const t=(x<.04||x>.96)?1000:100;return Math.min(.999,Math.max(.001,(d<0?Math.floor(x*t+1e-9):Math.ceil(x*t-1e-9))/t))};
  for(let k=0;k<cf.lv;k++){
-  const bp=tk(m.srcP-cf.spread/2-k*.01),ap=tk(m.srcP+cf.spread/2+k*.01);if(bp>=ap)continue;
+  const bp=ft(R-H-k*.01,-1),ap=ft(R+H+k*.01,1);if(bp>=ap)continue;
   if(ps.I<cf.cap){if(n.sh-n.locked>=cf.size)placeOrder(MMU,m.id,c,1,'卖出',{type:'限价',price:r2(1-bp),sh:cf.size});else if(!onlySell)placeOrder(MMU,m.id,c,0,'买入',{type:'限价',price:bp,sh:cf.size})}else why='库存上限，暂停买入'+m.outs[0];
   if(ps.I>-cf.cap){if(y.sh-y.locked>=cf.size)placeOrder(MMU,m.id,c,0,'卖出',{type:'限价',price:ap,sh:cf.size});else if(!onlySell)placeOrder(MMU,m.id,c,1,'买入',{type:'限价',price:r2(1-ap),sh:cf.size})}else why='库存上限，暂停买入'+m.outs[1];
  }
@@ -756,7 +767,7 @@ function bSync(){
  return `<h2>事件同步池</h2><p class="lead">每 5 分钟从 Polymarket 同步事件信息（新事件、标题、规则、结束时间、选项、开赛时间），每 30 秒同步价格与市场状态。命中屏蔽规则的自动屏蔽；命中自动上架规则的机器翻译后直接上架，5 个币种池同时开盘；其余进入待审核。</p>
  <div class="srcbox" style="max-width:none;display:flex;gap:14px;flex-wrap:wrap;align-items:center"><b>自动上架</b><button class="lnk" data-a="autoToggle">${S.auto.on?'已开启 · 点击关闭':'已关闭 · 点击开启'}</button><span>分类：${S.auto.cats.join(' / ')}</span><span>源交易量 ≥ $${(S.auto.minVol/1e3).toFixed(0)}K</span><span>未命中屏蔽规则</span><span>单场比赛需已取得开赛时间</span><span>做市参数取默认值</span><span class="src">上次信息同步 ${fmtT(S.info.last)}</span></div>
  <div class="flt">${['待审核','已上架','已屏蔽','已忽略','全部'].map(k=>`<button class="${f===k?'on':''}" data-a="bflt" data-v="${k}">${k}${k!=='全部'?' '+cnt(k):''}</button>`).join('')}</div>
- <table class="bt"><thead><tr><th>源事件</th><th>源分类</th><th>选项 / 源价格</th><th>源交易量</th><th>结束 / 开赛时间</th><th>状态</th><th>操作</th></tr></thead><tbody>${list.map(s=>{const e=s.eid&&S.ev[s.eid];return `<tr><td><div style="font-weight:600">${esc(s.src)}</div><div class="src">${esc(s.slug)}</div>${s.block?`<div class="warn">${esc(s.block)}</div>`:''}</td><td>${esc(s.tag)}</td><td class="src">${s.outs.slice(0,3).map((o,i)=>esc(o)+' '+pct(s.p.at(i)||0)).join('<br>')}</td><td>${esc(s.vol)}</td><td>${fmtD(s.end)}${s.kick?`<div class="src">开赛 ${fmtD(e?e.kick:s.kick)}（Polymarket）</div>`:''}</td><td>${stTag(e&&e.delisted?'已下架':s.status)}${s.status==='已上架'&&s.how?`<div class="src">${s.how}上架</div>`:''}</td><td style="white-space:nowrap">${s.status==='待审核'?`<button class="lnk" data-a="review" data-v="${s.id}">审核上架</button><button class="lnk red" data-a="ignore" data-v="${s.id}">忽略</button>`:s.status==='已上架'?`<button class="lnk" data-a="eedit" data-e="${s.eid}" data-from="sync">编辑</button>`:s.status==='已忽略'?`<button class="lnk" data-a="restore" data-v="${s.id}">恢复</button>`:'<span class="src">不可上架</span>'}</td></tr>`}).join('')}</tbody></table>
+ <table class="bt"><thead><tr><th>源事件</th><th>源分类</th><th>选项 / 源价格</th><th>源交易量</th><th>结束 / 开赛时间</th><th>状态</th><th>操作</th></tr></thead><tbody>${list.map(s=>{const e=s.eid&&S.ev[s.eid];return `<tr><td><div style="font-weight:600">${esc(s.src)}</div><div class="src">${esc(s.slug)}</div>${s.block?`<div class="warn">${esc(s.block)}</div>`:''}</td><td>${esc(s.tag)}</td><td class="src">${s.outs.slice(0,3).map((o,i)=>esc(o)+' '+pct(s.p.at(i)||0)).join('<br>')}</td><td>${esc(s.vol)}</td><td>${fmtD(s.end)}${s.kick?`<div class="src">开赛 ${fmtD(e?e.kick:s.kick)}（Polymarket）</div>`:''}</td><td>${stTag(e&&e.delisted?'已下架':s.status)}${autoWhy(s)?`<div class="warn" style="margin-top:4px;white-space:normal">${esc(autoWhy(s))}</div>`:''}${s.status==='已上架'&&s.how?`<div class="src">${s.how}上架</div>`:''}</td><td style="white-space:nowrap">${s.status==='待审核'?`<button class="lnk" data-a="review" data-v="${s.id}">审核上架</button><button class="lnk red" data-a="ignore" data-v="${s.id}">忽略</button>`:s.status==='已上架'?`<button class="lnk" data-a="eedit" data-e="${s.eid}" data-from="sync">编辑</button>`:s.status==='已忽略'?`<button class="lnk" data-a="restore" data-v="${s.id}">恢复</button>`:'<span class="src">不可上架</span>'}</td></tr>`}).join('')}</tbody></table>
  <h2 style="font-size:16px;margin-top:18px">同步日志</h2><table class="bt"><thead><tr><th>时间</th><th>类型</th><th>事件</th><th>说明</th></tr></thead><tbody>${S.slog.slice(0,16).map(r=>`<tr><td style="white-space:nowrap">${fmtT(r.t)}</td><td style="white-space:nowrap">${esc(r.type)}</td><td>${esc(r.title)}</td><td class="src">${esc(r.detail)}</td></tr>`).join('')||'<tr><td colspan="4" class="src">暂无</td></tr>'}</tbody></table>`;
 }
 function bEdit(){
@@ -782,19 +793,19 @@ function bMonitor(){
  const c=S.b.cur;const C=CUR[c];const list=Object.values(S.ev).filter(e=>e.status==='open'&&(!e.btc||e.id===S.btc.cur));
  const vv=Object.values(S.mk).reduce((a,m)=>a+PL(m,c).vol,0);const opn=Object.values(S.ord).filter(o=>o.rest>0&&o.uid!=='mm'&&o.c===c).length;
  const line=(m,f)=>`<div class="ml">${f(m)}</div>`;
- return `<h2>市场监控</h2><p class="lead">用户之间撮合成交，平台不当对手方。每个币种一套独立盘口。显示价格 = 买一卖一中间价（价差大于 0.10 时取最新成交价）。偏离仅作监控，不回拉。</p>
+ return `<h2>市场监控</h2><p class="lead">订单簿撮合：用户之间成交平台不参与输赢，用户与做市账户成交时由做市账户承担盈亏。每个币种一套独立盘口。显示价格 = 买一卖一中间价（价差大于 0.10 时取最新成交价，完整四条规则见 H5 首页「概率计算」）。偏离仅作监控，不回拉。</p>
  ${syncBar()}
  <div class="srcbox" style="max-width:none;display:flex;gap:14px;flex-wrap:wrap"><b>交易规则</b><span>吃单费率 ${CFG.takerFee}%（首期免费；之后对吃单收费，挂单免费）</span><span>单笔最大 ${fm(C.max,c)}</span><span>单人最多挂单 ${CFG.maxOpen} 笔</span><span>市价单最差价：最优价 ±${CFG.prot}</span><span>价格变动单位 0.01（低于 0.04 或高于 0.96 时 0.001）</span><span>自成交保护：撤销旧挂单</span></div>
  ${curTabs()}
  <div id="btbl"><div class="kpis">${[['交易中事件',list.length],[c+' 成交额',fvol(vv,c)],['成交笔数',S.fills.filter(f=>f.c===c).length],['用户挂单中',opn],['下单用户',new Set(S.orders.filter(o=>o.c===c).map(o=>o.uid)).size]].map(([a,b])=>`<div class="kpi"><small>${a}</small><b>${b}</b></div>`).join('')}</div>
- <table class="bt"><thead><tr><th>事件</th><th>状态</th><th>选项 · 显示价</th><th>买一 / 卖一</th><th>源价格</th><th>偏离</th><th>成交额</th><th>操作</th></tr></thead><tbody>${list.map(e=>{const ms=e.mids.map(id=>S.mk[id]).filter(m=>m.status!=='resolved').slice(0,4);return `<tr><td><div style="font-weight:600">${esc(e.title)}</div><div class="src">${esc(e.cat)} · ${esc(e.sub)} · ${evStatusTxt(e)}${e.auto?' · 自动上架':''}</div></td><td>${stTag(evSt(e))}${e.paused&&e.pauseWhy?`<div class="warn">${esc(e.pauseWhy)}</div>`:''}</td><td>${ms.map(m=>line(m,m=>esc(isBinEv(e)?m.outs[0]:m.label)+' '+pct(px(m,c)))).join('')}</td><td class="src">${ms.map(m=>line(m,m=>{const pl=PL(m,c);return (bb(pl)!=null?fp(bb(pl),c):'—')+' / '+(ba(pl)!=null?fp(ba(pl),c):'—')})).join('')}</td><td class="src">${ms.map(m=>line(m,m=>pct(m.srcP))).join('')}</td><td>${ms.map(m=>line(m,m=>{const d=Math.abs(px(m,c)-m.srcP)*100;return `<span style="${d>=CFG.devRed?'color:var(--no);font-weight:700':''}">${d.toFixed(1)}pp</span>`})).join('')}</td><td>${fvol(evVol(e,c),c)}</td><td class="ops"><button class="lnk" data-a="eedit" data-e="${e.id}" data-from="monitor" ${e.btc?'disabled':''}>编辑</button><button class="lnk" data-a="pause" data-e="${e.id}">${e.paused?'恢复':'暂停'}</button><button class="lnk red" data-a="closeE" data-e="${e.id}">封盘</button><button class="lnk red" data-a="delist" data-e="${e.id}" ${e.btc?'disabled':''}>下架</button></td></tr>`}).join('')}</tbody></table></div>`;
+ <table class="bt"><thead><tr><th>事件</th><th>状态</th><th>选项 · 显示价</th><th>买一 / 卖一</th><th>源价格 / 做市参考价</th><th>偏离</th><th>成交额</th><th>操作</th></tr></thead><tbody>${list.map(e=>{const ms=e.mids.map(id=>S.mk[id]).filter(m=>m.status!=='resolved').slice(0,4);return `<tr><td><div style="font-weight:600">${esc(e.title)}</div><div class="src">${esc(e.cat)} · ${esc(e.sub)} · ${evStatusTxt(e)}${e.auto?' · 自动上架':''}</div></td><td>${stTag(evSt(e))}${e.paused&&e.pauseWhy?`<div class="warn">${esc(e.pauseWhy)}</div>`:''}</td><td>${ms.map(m=>line(m,m=>esc(isBinEv(e)?m.outs[0]:m.label)+' '+pct(px(m,c)))).join('')}</td><td class="src">${ms.map(m=>line(m,m=>{const pl=PL(m,c);return (bb(pl)!=null?fp(bb(pl),c):'—')+' / '+(ba(pl)!=null?fp(ba(pl),c):'—')})).join('')}</td><td class="src">${ms.map(m=>line(m,m=>{const pl=PL(m,c);return pct(m.srcP)+' / '+(pl.mmRef!=null?pct(pl.mmRef):'—')+(pl.mmTags&&pl.mmTags.length?` <span class="warn">${pl.mmTags.join('、')}</span>`:'')})).join('')}</td><td>${ms.map(m=>line(m,m=>{const d=Math.abs(px(m,c)-m.srcP)*100;return `<span style="${d>=CFG.devRed?'color:var(--no);font-weight:700':''}">${d.toFixed(1)}pp</span>`})).join('')}</td><td>${fvol(evVol(e,c),c)}</td><td class="ops"><button class="lnk" data-a="eedit" data-e="${e.id}" data-from="monitor" ${e.btc?'disabled':''}>编辑</button><button class="lnk" data-a="pause" data-e="${e.id}">${e.paused?'恢复':'暂停'}</button><button class="lnk red" data-a="closeE" data-e="${e.id}">封盘</button><button class="lnk red" data-a="delist" data-e="${e.id}" ${e.btc?'disabled':''}>下架</button></td></tr>`}).join('')}</tbody></table></div>`;
 }
 function bMM(){
  const c=S.b.cur;const L=S.mm.lim[c];const ms=Object.values(S.mk).filter(m=>m.status==='open');const tot=ms.map(m=>mmPos(m,c));
  const sum=k=>tot.reduce((a,x)=>a+x[k],0);const used=mmUsed(c);const day=dayPnL(c);
  const evs=Object.values(S.ev).filter(e=>e.status==='open').map(e=>[e,evExposure(e,c)]).sort((a,b)=>b[1]-a[1]).slice(0,3);
  return `<h2>做市账户</h2><p class="lead">平台做市账户以普通用户身份参与撮合：参考 Polymarket 价格在每个币种池双边挂单，提供开盘流动性、赚取价差。初期大部分成交对手是做市账户，平台风险来自做市库存，按下列额度控制。价格与状态同步时（每 30 秒，分钟级市场 5 秒）撤单重报；源数据中断时立即撤销全部报价。</p>
- <div class="srcbox" style="max-width:none;display:flex;gap:14px;flex-wrap:wrap;align-items:center"><b>做市总开关</b><button class="lnk" data-a="mmToggle">${S.mm.on?'已开启 · 点击关闭':'已关闭 · 点击开启'}</button><span>默认报价参数：价差 ${Math.round(MMDEF.spread*100)} 分 · ${MMDEF.lv} 档 · 每档 ${MMDEF.size} 份 · 单市场库存上限 ${MMDEF.cap} 份（按事件可改）</span></div>
+ <div class="srcbox" style="max-width:none;display:flex;gap:14px;flex-wrap:wrap;align-items:center"><b>做市总开关</b><button class="lnk" data-a="mmToggle">${S.mm.on?'已开启 · 点击关闭':'已关闭 · 点击开启'}</button><span>默认报价参数：价差 ${Math.round(MMDEF.spread*100)} 分 · ${MMDEF.lv} 档 · 每档 ${MMDEF.size} 份 · 单市场库存上限 ${MMDEF.cap} 份（默认值在「系统参数」配置，按事件可改）</span></div>
  ${curTabs()}
  <div class="srcbox" style="max-width:none"><b>${CUR[c].name}池风控额度</b>${S.mm.killed[c]?` <span class="tag t-n">当日亏损达上限，已停止报价</span> <button class="lnk" data-a="mmRevive" data-v="${c}">恢复报价</button>`:''}<div class="lims">
   <div><small>资金额度（买单冻结 + 库存成本）</small><b>${fm(used,c)} / ${fm(L.capital,c)}</b><i style="width:${Math.min(100,used/L.capital*100)}%"></i><span class="src">用满后只挂卖单</span></div>
@@ -824,17 +835,56 @@ function bOrders(){
 
 const PDEF=[
  ['交易规则',[['takerFee','吃单费率（%）','首期 0，之后对吃单收费'],['makerFee','挂单费率（%）','挂单免费'],['prot','市价单价格保护（偏离最优价）','0.10 = 最差价不超过最优价 ±0.10'],['slip','市价单二次确认阈值（%）','成交均价变化超过即确认'],['maxOpen','单人最大挂单数（笔）',''],['midSpread','显示价改取最新成交价的价差阈值','']]],
- ['封盘与同步',[['lead','单场比赛封盘提前量（分钟）','新上架事件默认值，按事件可改'],['lockSec','分钟级事件提前封盘（秒）','演示中压缩为 12 秒'],['syncSec','价格与状态同步周期（秒）',''],['mmSyncSec','分钟级市场同步周期（秒）',''],['infoMin','事件信息同步周期（分钟）',''],['fail','源数据连续失败暂停阈值（次）',''],['devRed','监控偏离标红阈值（百分点）','']]]
+ ['做市默认参数（新上架事件）',[['mmd_spread','默认价差（价格）','0.02 = 买一卖一相差 2 分'],['mmd_lv','默认档位（档）','每边挂几层价格'],['mmd_size','默认每档份额（份）',''],['mmd_cap','默认库存上限（份）','单市场单币种池做市最多累计净持仓']]],
+ ['做市定价',[['mmSkew','最大库存偏移（价格）','0.015 = 库存到上限时参考价最多偏 1.5 分；不超过价差的 3/4'],['mmNearMin','临近封盘加宽窗口（分钟）','封盘前该时段内价差加宽；分钟级事件不适用'],['mmNearX','临近封盘价差倍数',''],['mmFlowQ','单边冲击阈值（份）','窗口内同方向吃单净额达到即加宽'],['mmFlowMin','单边冲击统计窗口（分钟）',''],['mmFlowAdd','单边冲击加宽（价格，单边）','0.01 = 每边多让 1 分'],['srcFresh','源价格新鲜度（秒）','超过未更新视为不可信，按源数据中断处理'],['srcJump','源价格单次跳变阈值','一次同步变动超过即暂停做市报价一轮']]],
+ ['封盘与同步',[['lead','单场比赛封盘提前量（分钟）','新上架事件默认值，按事件可改'],['lockSec','分钟级事件提前封盘（秒）','演示中压缩为 12 秒'],['syncSec','价格与状态同步周期（秒）',''],['mmSyncSec','分钟级市场同步周期（秒）',''],['infoMin','事件信息同步周期（分钟）',''],['fail','源数据连续失败暂停阈值（次）',''],['devRed','监控偏离标红阈值（百分点）',''],['settleWarnH','结算待确认告警时长（小时）','争议期超过该时长仍未最终确认，转人工排查']]]
 ];
+
+const PTIPS={
+mmd_spread:'新上架事件做市账户买一与卖一的默认差距；已上架事件不受影响，可在该事件「编辑」中单独改。<br>例：0.02 即中心价 0.47 时挂买一 0.46、卖一 0.48。<br>控制：审核上架、自动上架时做市参数的初始值。',
+mmd_lv:'新上架事件做市账户每边默认挂几层价格，层间隔 0.01。<br>控制：同上。',
+mmd_size:'新上架事件做市账户每一层默认挂多少份。档位 × 每档份额 = 每轮每边最多成交的份数。<br>控制：同上。',
+mmd_cap:'新上架事件做市账户在单个市场、单个币种池最多累计的净持仓；到达后停止往这一边接单。<br>控制：同上；也是「最大库存偏移」按比例计算的基数。',
+takerFee:'用户立即成交时按成交金额收取的手续费比例。<br>控制：H5 下单试算与订单详情的「手续费」、成交扣款。',
+makerFee:'用户挂单被别人成交时，挂单方收取的手续费比例。<br>控制：同上。',
+prot:'立即成交最多只吃到「下单时最优价 ± 该值」，超出部分取消。<br>例：卖一 0.48、卖二 0.50、卖三 0.60，投 ¥200 立即买入：吃完 0.48 和 0.50 两档共 ¥98，0.60 超过 0.48 + 0.10，不吃，剩余 ¥102 退回。<br>控制：H5 立即成交的「最差成交价」、订单状态「部分成交 · 余量已取消」。',
+slip:'用户点确认时按最新盘口重算，成交均价或可成交份额变化超过该比例，弹窗让用户再确认一次。<br>例：试算均价 0.48，点确认时卖一已变成 0.50，变化约 4% > 1%，弹出「0.48 → 0.50」。<br>控制：H5 立即成交的「价格变化二次确认」弹窗。',
+maxOpen:'一个用户同时未成交的挂单最多几笔。<br>控制：H5 指定价格下单，达到后按钮置灰并提示「挂单数已达上限」。',
+midSpread:'卖一 − 买一超过该值时，显示的概率不再取买卖中间价，改取最近一笔成交价。<br>例：买一 0.20、卖一 0.80，中间价 0.50 不可信，改显示最近成交价 0.62。<br>控制：H5 首页、详情、持仓、群聊卡片显示的概率。',
+mmSkew:'做市账户单边持仓达到库存上限时，报价最多偏离 Polymarket 价格多少；持仓越少偏得越少，0 为不偏移。不能超过默认价差的 3/4，否则做市买价可能高过 Polymarket 卖价，被人跨平台套利。<br>例：Polymarket 0.47，偏移 0.015，做市被买走一半库存时报价约上移到 0.4775。<br>控制：做市账户在盘口的挂单价格、市场监控「做市参考价」。',
+mmNearMin:'距封盘不足该时长时，做市价差按下一项倍数放大（分钟级事件不适用）。<br>控制：做市账户在盘口的挂单价格。',
+mmNearX:'临近封盘时做市价差的放大倍数。<br>例：平时买 0.46 / 卖 0.48，倍数 2 时变为买 0.45 / 卖 0.49。<br>控制：同上。',
+mmFlowQ:'统计窗口内某市场同一方向的成交净额达到该份数时，做市价差再加宽。<br>控制：做市账户在盘口的挂单价格，市场监控显示「单边冲击加宽」。',
+mmFlowMin:'计算单边冲击时回看的时长。<br>控制：同上。',
+mmFlowAdd:'触发单边冲击时，做市买价、卖价各再让出多少。<br>例：0.01 即买一 0.46 → 0.45、卖一 0.48 → 0.49。<br>控制：同上。',
+srcFresh:'Polymarket 价格超过该时长未更新，做市撤销报价。<br>控制：做市报价、后台同步状态栏。',
+srcJump:'一次同步中 Polymarket 价格变动超过该值，做市本轮暂停报价，下一轮再报。<br>控制：做市报价，做市账户页显示暂停原因。',
+lead:'新上架单场比赛在开赛前多久封盘并撤销全部挂单；已上架事件可单独改。<br>控制：H5 封盘时间与倒计时、后台审核上架的默认值。',
+lockSec:'分钟级事件（如 BTC 15 分钟）每轮结束前多久封盘。<br>控制：H5 BTC 详情的倒计时与「已封盘」。',
+syncSec:'多久从 Polymarket 拉一次价格和市场状态（是否已出结果）。<br>控制：做市重新报价频率、出结果后封盘的时效、后台同步状态栏。',
+mmSyncSec:'同上，只用于分钟级事件。',
+infoMin:'多久同步一次事件标题、规则、开赛时间、新增选项，并重新检查待审核事件能否自动上架。<br>控制：事件同步池。',
+fail:'从 Polymarket 连续拉取失败该次数后，暂停全部交易并撤销全部挂单。<br>控制：全部市场，H5 显示「暂停中」。',
+devRed:'显示价格与 Polymarket 价格相差超过该百分点时标红，仅提示。<br>控制：后台市场监控「偏离」列。',
+settleWarnH:'进入争议期超过该时长仍未最终确认，不自动兑付，转人工排查。<br>控制：后台结算记录标「待排查」。',
+minVol:'事件在 Polymarket 的累计交易量低于该值时不自动上架，进入待审核。<br>控制：后台事件同步池。',
+cur:'面值：每份猜中时兑付的金额，有持仓后不可改。<br>单笔最大：一笔订单的最大金额，只限单笔，不限次数和总持仓。<br>控制：H5 所有价格金额显示与结算兑付（面值）；H5 下单校验「单笔最大 X」（单笔最大）。'
+};
+const gv=k=>k.startsWith('mmd_')?MMDEF[k.slice(4)]:k==='minVol'?S.auto.minVol:k.startsWith('max_')?CUR[k.slice(4)].max:CFG[k];
+const sv=(k,v)=>{if(k.startsWith('mmd_'))MMDEF[k.slice(4)]=v;else if(k==='minVol')S.auto.minVol=v;else if(k.startsWith('max_'))CUR[k.slice(4)].max=v;else CFG[k]=v};
+const tipI=k=>`<span class="tipi" data-a="ptip" data-v="${k}" title="查看说明">?</span>`;
+const tipRow=k=>'';
+const PTNAME={minVol:'源交易量下限（$）',cur:'币种：面值 / 单笔最大'};const ptName=k=>{for(const [,rows] of PDEF)for(const [kk,n] of rows)if(kk===k)return n;return PTNAME[k]||k};
+const tipModal=()=>S.b.tip?`<div class="bmask" data-a="ptipx"></div><div class="bmodal"><h3>${esc(ptName(S.b.tip))}</h3><div class="mbody" style="line-height:1.8">${PTIPS[S.b.tip]}</div><div class="btns" style="margin-top:16px"><button class="pri" data-a="ptipx">知道了</button></div></div>`:'';
 function bParams(){
- const inp=(k,v,w)=>`<input class="pIn" data-k="${k}" type="number" step="any" value="${v}" style="width:${w||110}px">`;
+ const pd=S.b.pd||{};const inp=(k,v,w)=>`<input class="pIn" data-k="${k}" type="number" step="any" value="${pd[k]!=null?pd[k]:v}" style="width:${w||110}px">`;
  return `<h2>系统参数</h2><p class="lead">需求文档第十一章的业务参数在此配置；做市额度在「做市账户」页配置。修改需二次确认并记入操作日志，保存后对新订单与下一次同步立即生效，已有挂单不受影响。</p>
- <div class="form">${PDEF.map(([g,rows])=>`<label style="font-weight:600;color:var(--ink)">${g}</label><div></div>`+rows.map(([k,n,h])=>`<label>${n}</label><div class="row">${inp(k,CFG[k])}<span class="hint">${h}</span></div>`).join('')).join('')}
+ <div class="form">${PDEF.map(([g,rows])=>`<label style="font-weight:600;color:var(--ink)">${g}</label><div></div>`+rows.map(([k,n,h])=>`<label>${n}${tipI(k)}</label><div class="row">${inp(k,gv(k))}<span class="hint">${h}</span></div>`+tipRow(k)).join('')).join('')}
  <label style="font-weight:600;color:var(--ink)">自动上架</label><div></div>
- <label>源交易量下限（$）</label><div class="row">${inp('minVol',S.auto.minVol,130)}<span class="hint">分类白名单与屏蔽规则见事件同步池</span></div>
- <label style="font-weight:600;color:var(--ink)">币种</label><div></div>
+ <label>源交易量下限（$）${tipI('minVol')}</label><div class="row">${inp('minVol',S.auto.minVol,130)}<span class="hint">分类白名单与屏蔽规则见事件同步池</span></div>${tipRow('minVol')}
+ <label style="font-weight:600;color:var(--ink)">币种${tipI('cur')}</label><div></div>${tipRow('cur')}
  ${CURS.map(c=>`<label>${CUR[c].name} ${c}</label><div class="row">面值 <input value="${CUR[c].sym}${CUR[c].face.toLocaleString()}" readonly style="width:110px"> 单笔最大 ${inp('max_'+c,CUR[c].max,140)}<span class="hint">面值有持仓后不可修改</span></div>`).join('')}
- </div><div class="btns"><button class="pri" data-a="saveParams">保存</button></div>`;
+ </div><div class="btns"><button class="pri" data-a="saveParams">保存</button></div>${tipModal()}`;
 }
 function bAudit(){
  return `<h2>操作日志</h2><p class="lead">记录所有人工操作：上架、编辑、忽略 / 恢复源事件、暂停 / 恢复、提前封盘、下架、做市开关、做市额度调整、恢复做市报价、自动上架开关。只读，不可删除。后台角色与权限由管理员自行配置。</p>
@@ -952,7 +1002,9 @@ document.addEventListener('click',ev=>{
  case 'delist':{const e=S.ev[d.e];ask({title:'下架事件',body:`下架「${esc(e.title)}」：停止交易并从首页、搜索中移除，全部挂单撤销；已有持仓保留，等待源平台结果自动结算。用于频繁暂停等不适合继续交易的事件。不可撤回。`,ok:'确认下架',danger:true,fn:()=>{e.delisted=true;closeEvent(e,'运营下架','下架自动撤单');audit('下架事件',e.title,'')}});break}
  case 'simRes':{const m=S.mk[d.m];srcResolve(m,Math.random()<m.srcP?0:1);render();break}
  case 'simHalf':{const m=S.mk[d.m];srcResolve(m,'half','源平台判定 50-50');render();break}
- case 'saveParams':{const ch=[];const nv={};document.querySelectorAll('.pIn').forEach(e=>{nv[e.dataset.k]=+e.value});const cur=k=>k==='minVol'?S.auto.minVol:k.startsWith('max_')?CUR[k.slice(4)].max:CFG[k];Object.keys(nv).forEach(k=>{if(!isNaN(nv[k])&&nv[k]!==cur(k))ch.push(k+'：'+cur(k)+' → '+nv[k])});if(!ch.length){toast('没有修改');break}ask({title:'确认修改系统参数',body:ch.map(esc).join('<br>')+'<br><br>保存后对新订单与下一次同步立即生效，已有挂单不受影响。',ok:'保存',fn:()=>{Object.keys(nv).forEach(k=>{if(isNaN(nv[k]))return;if(k==='minVol')S.auto.minVol=nv[k];else if(k.startsWith('max_'))CUR[k.slice(4)].max=nv[k];else CFG[k]=nv[k]});audit('修改系统参数','系统参数',ch.join('；'));toast('已保存')}});break}
+ case 'ptip':{const pd={};document.querySelectorAll('.pIn').forEach(e=>pd[e.dataset.k]=e.value);S.b.pd=pd;S.b.tip=d.v;render();break}
+ case 'ptipx':{const pd={};document.querySelectorAll('.pIn').forEach(e=>pd[e.dataset.k]=e.value);S.b.pd=pd;S.b.tip=null;render();break}
+ case 'saveParams':{const ch=[];const nv={};document.querySelectorAll('.pIn').forEach(e=>{nv[e.dataset.k]=+e.value});const cur=gv;const nm=k=>k.startsWith('max_')?'单笔最大 '+k.slice(4):ptName(k);Object.keys(nv).forEach(k=>{if(!isNaN(nv[k])&&nv[k]!==cur(k))ch.push(nm(k)+'：'+cur(k)+' → '+nv[k])});if(!ch.length){toast('没有修改');break}{const sk=nv.mmSkew!=null&&!isNaN(nv.mmSkew)?nv.mmSkew:CFG.mmSkew,spd=nv.mmd_spread!=null&&!isNaN(nv.mmd_spread)?nv.mmd_spread:MMDEF.spread;if(sk>spd*.75+1e-9){toast(`最大库存偏移不能超过默认价差的 3/4（当前上限 ${+(spd*.75).toFixed(4)}）`);break}}ask({title:'确认修改系统参数',body:ch.map(esc).join('<br>')+'<br><br>保存后对新订单、下一次同步、下一轮做市报价立即生效，已有挂单不受影响；做市默认参数只影响之后新上架的事件。',ok:'保存',fn:()=>{Object.keys(nv).forEach(k=>{if(isNaN(nv[k]))return;sv(k,nv[k])});audit('修改系统参数','系统参数',ch.join('；'));S.b.pd=null;toast('已保存')}});break}
  case 'mcancel':S.modal=null;render();break;
  case 'mok':{const md=S.modal;if(md.read)md.read();S.modal=null;md.fn();render();break}
  }
@@ -1029,7 +1081,7 @@ function seed(){
  S.orders.sort((a,b)=>b.t-a.t);
  S.notices=[];closeEvent(prev);srcResolve(pm,0,'',true);S.notices.forEach(n=>n.t=Date.now()-5*60e3);S.unread=S.notices.length;
  newBtcRound();
- const n=autoListAll();slog('信息同步','—',`首次同步完成，自动上架 ${n} 个事件；s03 源交易量低于阈值进入待审核`);
+ const n=autoListAll();slog('信息同步','—',`首次同步完成，自动上架 ${n} 个事件；${SYNC.filter(s=>s.status==='待审核').map(s=>s.src).join('、')||'无'} 未满足自动上架条件，进入待审核`);
  S.slog.forEach((r,k)=>r.t=Date.now()-(k+1)*60e3);
 }
 
@@ -1077,7 +1129,7 @@ function specKey(){
 }
 const NEW='<span class="tbd" style="color:#1652f0;background:#eef3ff">v1.4</span>';
 const SPEC={
- 'h-home':`<h3>首页</h3><p>金刚预测按独立项目设计 ${NEW}：账户、登录、币种与资金由金刚通讯提供，本产品对接。交易机制与 Polymarket 一致：订单簿撮合，用户之间互相成交，平台不当对手方。首期不收手续费，之后对吃单收费、挂单免费。不做消息通知。</p><h4>币种 ${NEW}</h4><ul><li>支持人民币、美元、越南盾、港币、新台币，每个币种一套独立盘口（分池）。</li><li>每个用户只有一个币种，取自金刚通讯账户，不能切换；用户只看到和交易所属币种池。顶部显示所属币种余额。</li><li>价格按面值显示：人民币 ¥1、美元 $1、港币 HK$1、新台币 NT$1、越南盾 ₫1,000 为一份的兑付面值，概率 0.47 在越南盾池显示 ₫470（见左侧「越南盾用户视角」）。</li></ul><h4>事件卡片</h4><ul><li>二选一：概率仪表盘 + 两个买入按钮（当前最优买入价）。</li><li>多选：概率最高的 2 个选项，各带「是」「否」；各选项独立，概率合计不一定为 100%。</li><li>概率见下方「概率计算」。</li><li>搜索按标题、选项名匹配；热门按交易量排序，分钟级事件置顶。下架事件不展示。</li></ul><h4>分类</h4><ul><li>热门 + 各大类，超出一屏时可左右滑动；选中项自动滚入可视区。</li></ul><h4>概率计算</h4><p>概率就是该结果每份的市场价格占兑付面值的比例：每份猜中兑付 1 个面值，价格 0.47 即表示市场认为有 47% 的可能发生。取自用户所属币种池自己的盘口，不直接使用 Polymarket 的概率。按以下顺序取值，命中即止：</p><ol><li>买一价、卖一价都存在，且卖一 − 买一 ≤ 0.10（后台可配置）：取中间价 (买一 + 卖一) ÷ 2。例：买一 0.46、卖一 0.48 → 0.47，显示 47%。</li><li>价差 > 0.10：中间价不可信，取该币种池最近一笔成交价。例：买一 0.20、卖一 0.80，最近成交 0.62 → 显示 62%。</li><li>价差 > 0.10 且该币种池从未成交：仍取中间价。</li><li>盘口无买单或无卖单（如刚上架、做市尚未报价）：取 Polymarket 同步的源价格。</li></ol><ul><li>正常运营时做市账户持续双边报价、价差约 2 分，绝大多数情况落在第 1 条。</li><li>「否」的概率 = 1 − 「是」的概率；二选一事件第二个结果同理。</li><li>多选事件每个选项是独立的是 / 否市场，各自按上述规则计算，合计不一定为 100%。</li><li>同一事件在不同币种池的盘口独立，显示概率可能略有差异。</li><li>按钮上的价格不是概率，是立即买入实际要付的价格（卖一价）；卖出页显示的是买一价。</li><li>首页、详情、走势图、持仓现价都用这个口径，随盘口变化实时刷新。</li></ul><h4>底部导航</h4><ul><li>首页 / 持仓。</li></ul>`,
+ 'h-home':`<h3>首页</h3><p>金刚预测按独立项目设计 ${NEW}：账户、登录、币种与资金由金刚通讯提供，本产品对接。交易机制与 Polymarket 一致：订单簿撮合：用户之间成交时平台只负责撮合、不参与输赢；平台做市账户以普通账户身份挂单提供流动性，用户吃到做市账户的单时由做市账户承担该笔盈亏。首期不收手续费，之后对吃单收费、挂单免费。不做消息通知。</p><h4>币种 ${NEW}</h4><ul><li>支持人民币、美元、越南盾、港币、新台币，每个币种一套独立盘口（分池）。</li><li>每个用户只有一个币种，取自金刚通讯账户，不能切换；用户只看到和交易所属币种池。顶部显示所属币种余额。</li><li>价格按面值显示：人民币 ¥1、美元 $1、港币 HK$1、新台币 NT$1、越南盾 ₫1,000 为一份的兑付面值，概率 0.47 在越南盾池显示 ₫470（见左侧「越南盾用户视角」）。</li></ul><h4>事件卡片</h4><ul><li>二选一：概率仪表盘 + 两个买入按钮（当前最优买入价）。</li><li>多选：概率最高的 2 个选项，各带「是」「否」；各选项独立，概率合计不一定为 100%。</li><li>概率见下方「概率计算」。</li><li>搜索按标题、选项名匹配；热门按交易量排序，分钟级事件置顶。下架事件不展示。</li></ul><h4>分类</h4><ul><li>热门 + 各大类，超出一屏时可左右滑动；选中项自动滚入可视区。</li></ul><h4>概率计算</h4><p>概率就是该结果每份的市场价格占兑付面值的比例：每份猜中兑付 1 个面值，价格 0.47 即表示市场认为有 47% 的可能发生。取自用户所属币种池自己的盘口，不直接使用 Polymarket 的概率。按以下顺序取值，命中即止：</p><ol><li>买一价、卖一价都存在，且卖一 − 买一 ≤ 0.10（后台可配置）：取中间价 (买一 + 卖一) ÷ 2。例：买一 0.46、卖一 0.48 → 0.47，显示 47%。</li><li>价差 > 0.10：中间价不可信，取该币种池最近一笔成交价。例：买一 0.20、卖一 0.80，最近成交 0.62 → 显示 62%。</li><li>价差 > 0.10 且该币种池从未成交：仍取中间价。</li><li>盘口无买单或无卖单（如刚上架、做市尚未报价）：取 Polymarket 同步的源价格。</li></ol><ul><li>正常运营时做市账户持续双边报价、价差约 2 分，绝大多数情况落在第 1 条。</li><li>「否」的概率 = 1 − 「是」的概率；二选一事件第二个结果同理。</li><li>多选事件每个选项是独立的是 / 否市场，各自按上述规则计算，合计不一定为 100%。</li><li>同一事件在不同币种池的盘口独立，显示概率可能略有差异。</li><li>按钮上的价格不是概率，是立即买入实际要付的价格（卖一价）；卖出页显示的是买一价。</li><li>首页、详情、走势图、持仓现价都用这个口径，随盘口变化实时刷新。</li></ul><h4>底部导航</h4><ul><li>首页 / 持仓。</li></ul>`,
  'h-detail':`<h3>事件详情（二选一 · 盘口）</h3><ul><li>走势图、24 小时涨跌、时间范围切换，均为所属币种池。</li><li>盘口：展示当前选中结果在本币种池里正在排队的全部挂单，让用户看清现在能以什么价格买到或卖出、每个价位有多少份。<ul><li>上半部分是卖单（有人要卖，价格从低到高，最下面一行是卖一，即立即买入能买到的最低价）；下半部分是买单（有人要买，价格从高到低，最上面一行是买一，即立即卖出能卖到的最高价）。各显示 5 档，每档显示价格、份额、该档金额（价格 × 份额 × 面值）。</li><li>中间一行显示最新成交价与价差（卖一 − 买一）。价差越小，市场越活跃，买卖损耗越小。</li><li>可切换查看第一 / 第二个结果的盘口；两边互为镜像：「是」的卖单价 = 1 − 「否」的买单价。多选事件显示当前选中选项的盘口。</li><li>挂单来自普通用户和平台做市账户，盘口不区分来源。点击某一档：打开下单面板并切到「指定价格」，价格带入该档；点卖单档为买入，点买单档时有可卖份额则为卖出、否则为买入。</li><li>盘口是只读展示，用户不能在盘口上直接操作他人的挂单。</li></ul></li><li>我的持仓（含挂单冻结）、最近成交（昵称脱敏，做市账户显示「做市」）。</li><li>规则与结算：规则译自源平台；跟随 Polymarket 最终结果自动结算，不人工改判；50-50 每份兑付面值的一半。</li><li>单场比赛开赛前 5 分钟封盘（可配置），开赛时间取自 Polymarket；封盘时撤销全部挂单。</li></ul>`,
  'h-multi':`<h3>事件详情（多选）</h3><ul><li>每个选项是一个独立的是 / 否市场：可以买某个选项「是」，也可以买「否」。</li><li>选项列表每行：概率、「是」买入价、「否」买入价；点选项行切换下方盘口。</li><li>单个选项可提前结算（如球队被淘汰判「否」），其余选项照常交易。</li><li>源平台新增选项时自动同步为新的独立市场。</li><li>冠军盘不做关联比赛暂停；不适合继续交易时运营在后台下架。</li></ul>`,
  'h-btc':`<h3>BTC 15 分钟涨跌</h3><ul><li>每轮起止时间、开盘价与 Polymarket 对应轮次完全一致，按模板逐轮自动上架。</li><li>每轮结束前 60 秒封盘（可配置，演示 12 秒），封盘时撤单。</li><li>做市账户每 5 秒按源价格重新报价。</li><li>按源平台结果自动结算。</li></ul>`,
@@ -1093,14 +1145,48 @@ const SPEC={
  'h-share':`<h3>分享到金刚 ${NEW}</h3><ul><li>入口：事件详情右上角「分享」。弹出「分享到金刚」半屏弹窗。</li><li>弹窗顶部是卡片预览，与群里展示的卡片一致。</li><li>会话列表取自金刚通讯的最近会话（群聊显示人数，好友显示「好友」），可多选；可填一句留言（选填）。</li><li>「发送（N）」：调用金刚通讯发送接口，把卡片发到所选会话，留言作为紧跟卡片的文字消息。发送后跳转到第一个所选会话，提示「已发送到 N 个会话」。</li><li>保留「复制链接」，链接打开即事件详情页。</li><li>卡片只带事件，不带分享人的持仓、金额或盈亏。</li></ul>`,
  'h-chat':`<h3>金刚群聊 · 分享卡片 ${NEW}</h3><p>群聊界面属于金刚通讯，原型仅为示意；卡片内容由金刚预测提供。</p><h4>卡片内容</h4><ul><li>品牌行：金刚预测 · 大类。</li><li>标题：事件标题。</li><li>二选一事件：两个结果各一行，显示名称、概率、买入按钮（按钮上是当前卖一价）。</li><li>多选事件：概率最高的 2 个选项，每行显示「是」的概率和买入价；超过 2 个选项时提示「共 N 个选项，点击查看全部」。</li><li>底部：交易量、封盘倒计时或状态。</li></ul><h4>数据与状态</h4><ul><li>价格和概率按查看人所属币种池实时显示，不是发送时的快照；同一张卡片在不同币种用户眼里金额单位不同。</li><li>已封盘或暂停：按钮置灰，底部显示状态。</li><li>已结算：不显示按钮，显示「已结算 · 结果「X」」。</li><li>已下架：显示「已下架」，不可点击下注。</li></ul><h4>点击</h4><ul><li>点结果行上的买入按钮：在群聊内弹出半屏下注，并选中该结果。</li><li>点卡片其他区域：弹出半屏下注，默认选中概率最高的结果。</li><li>事件不可交易时：打开事件详情页。</li></ul>`,
  'h-chat-trade':`<h3>群聊卡片 · 半屏下注 ${NEW}</h3><ul><li>在金刚通讯群聊页内以半屏 H5 弹出，不离开群聊；下单面板与事件详情里的下单完全一致（买入 / 卖出、立即成交 / 指定价格、提示条、价格保护、二次确认）。</li><li>标题栏：「下注」+「查看完整事件 ›」，点后进入事件详情页，返回时回到群聊。</li><li>下单成功后提示成交结果，关闭半屏仍停留在群聊；订单渠道记为「金刚群聊」，在订单记录和订单详情中可见。</li><li>下单前由金刚通讯完成登录态校验，未登录时拉起金刚通讯登录。</li><li>只在半屏内交易，不在群里自动发送任何下单消息（晒单默认关闭）。</li></ul>`,
- 'b-sync':`<h3>事件同步池</h3><ul><li>事件信息每 5 分钟同步；价格与市场状态每 30 秒同步（可配置）。</li><li>开赛时间首期只取 Polymarket，改期后封盘时间同步，已封盘的比赛改期到更晚时重新开盘。二期接入竞品交叉校验（建议 Kalshi、球速体育）。</li><li>自动上架：分类白名单、源交易量 ≥ $50K、未命中屏蔽、单场比赛已取得开赛时间；机器翻译直接上线，5 个币种池同时开盘。</li><li>源规则更新：重新机翻覆盖，提示运营复查。</li></ul>`,
- 'b-edit':`<h3>审核上架</h3><ul><li>多选事件拆为每个选项一个独立的是 / 否市场。</li><li>可改：标题、分类、选项译名、规则译文措辞、封盘提前量、做市参数（对 5 个币种池同时生效）。</li><li>结算来源与判定口径跟随源平台，不可改。上架二次确认并记录。</li></ul>`,
+ 'b-sync':`<h3>事件同步池</h3><ul><li>状态：待审核（未命中屏蔽、但不满足自动上架条件）、已上架、已屏蔽（命中屏蔽规则）、已忽略（运营手动忽略，可恢复）。</li><li>待审核事件在状态下方显示未自动上架的原因，可多条：自动上架已关闭、分类不在白名单、源交易量低于阈值、单场比赛未取得开赛时间。运营可「审核上架」或「忽略」；之后同步时若已满足条件（如交易量涨过阈值），自动上架。</li><li>事件信息每 5 分钟同步；价格与市场状态每 30 秒同步（可配置）。</li><li>开赛时间首期只取 Polymarket，改期后封盘时间同步，已封盘的比赛改期到更晚时重新开盘。二期接入竞品交叉校验（建议 Kalshi、球速体育）。</li><li>自动上架：分类白名单、源交易量 ≥ $50K、未命中屏蔽、单场比赛已取得开赛时间；机器翻译直接上线，5 个币种池同时开盘。</li><li>源规则更新：重新机翻覆盖，提示运营复查。</li></ul>`,
+ 'b-edit':`<h3>审核上架</h3><h4>做市参数含义</h4><p>做市账户围绕 Polymarket 源价格在本平台盘口两边挂单，保证用户随时有对手成交。以下以源价格 0.47、默认参数为例；参数按事件设置，5 个币种池同时生效。</p><ul><li>价差（默认 2 分）：做市自己的买价与卖价的距离。2 分即买一 0.46、卖一 0.48。越大做市越安全、用户损耗越大；越小对用户越友好、做市风险越大。</li><li>档位（默认 3）：每边挂几层价格，层间隔 0.01。3 档即卖 0.48 / 0.49 / 0.50，买 0.46 / 0.45 / 0.44。档位越多盘口越厚。</li><li>每档份额（默认 200）：每层挂多少份。3 × 200 即立即买入在 0.48–0.50 最多可成交 600 份做市卖单。</li><li>库存上限（默认 3,000 份）：做市在该市场、该币种池单边最多持有的净份额。达到后停挂该结果的买单、只挂卖单出货，单市场最坏亏损被锁在这部分成本内。</li><li>与「做市账户」页风控额度的关系：这里管单个事件挂多少、挂多宽；风控额度按币种管所有事件合计的风险，两层同时生效。</li><li>调整建议：热门事件加档位、加每档份额；冷门、波动大或临近开赛的事件拉大价差、调低库存上限。</li><li>每 30 秒（分钟级 5 秒）按下方「报价算法」撤单重报。</li></ul>
+<h4>报价算法 ${NEW}</h4><p>按「市场 × 币种池」分别计算。价格中心锚定 Polymarket，不掺入本平台成交均价；本平台用户的影响通过库存偏移和价差加宽体现。</p><ol>
+<li>公允价 F = Polymarket 中间价。源价格超过 60 秒未更新按源数据中断处理；一次同步变动超过 0.10，本轮暂停报价。</li>
+<li>参考价 R = F − 最大库存偏移 × (做市净持仓 ÷ 库存上限) × 4F(1 − F)。净持仓 = 持有第一个结果份额 − 持有第二个结果份额。最大库存偏移默认 1.5 分，且不超过该事件价差的 3/4（超过时按 3/4 计），避免做市买价高过 Polymarket 卖价被跨平台套利；4F(1 − F) 让价格接近 0 或 1 时偏移自动变小。</li>
+<li>半价差 H = 价差 ÷ 2；封盘前 30 分钟内 × 2（分钟级事件不适用）；最近 5 分钟同方向吃单净额 ≥ 1,000 份再 + 0.01。</li>
+<li>第 k 档（k 从 0 开始）买价 = R − H − k × 0.01 向下取整到变动单位，卖价 = R + H + k × 0.01 向上取整。</li></ol>
+<p>例：F = 0.47，用户大量买第一个结果，做市净持仓 −1,500 份（上限 3,000）：偏移 = 0.015 × 0.5 × 4 × 0.47 × 0.53 ≈ 0.0075，R ≈ 0.4775；H = 0.01，买一 0.46、卖一 0.49。市场监控「源价格 / 做市参考价」列可看到两者差异与加宽原因。</p><h4>其他</h4><ul><li>多选事件拆为每个选项一个独立的是 / 否市场。</li><li>可改：标题、分类、选项译名、规则译文措辞、封盘提前量、做市参数（对 5 个币种池同时生效）。</li><li>结算来源与判定口径跟随源平台，不可改。上架二次确认并记录。</li></ul>`,
  'b-eedit':`<h3>编辑已上架事件</h3><ul><li>源规则更新时顶部提示复查译文，保存即视为已复查。</li><li>修改做市参数后 5 个币种池立即按新参数重新报价。</li><li>保存二次确认，写入操作日志。</li></ul>`,
- 'b-monitor':`<h3>市场监控</h3><ul><li>按币种池查看：显示价格、买一 / 卖一、源价格、偏离（超过阈值标红，仅监控）、成交额。</li><li>交易规则栏：费率（首期 0%）、单笔最大、挂单上限、价格保护、变动单位、自成交保护。</li><li>操作：编辑、暂停 / 恢复、提前封盘、下架，均二次确认并记录。</li><li>下架：停止交易，从首页和搜索移除，撤销全部挂单；持仓保留，等待源平台结果自动结算。不可撤回。</li></ul><h4>源数据中断</h4><ul><li>拉取失败 1 次：做市账户撤销全部报价。</li><li>连续失败 3 次（可配置，约 90 秒）：暂停全部交易并撤销全部用户挂单。</li><li>恢复后自动恢复交易，做市重新报价。</li></ul>`,
- 'b-mm':`<h3>做市账户与风控额度</h3><ul><li>做市账户以普通用户身份在 5 个币种池双边报价，平台风险来自做市库存。</li><li>报价参数（按事件，份额计）：价差 2 分、3 档、每档 200 份、单市场库存上限 3,000 份。</li><li>每个币种三道额度：资金额度（用满后只挂卖单）、单事件合计敞口上限（到达后该事件只挂卖单）、当日亏损上限（到达后停止该币种全部报价，需运营手动恢复）。</li><li>默认额度：人民币池 ¥200,000 / ¥20,000 / ¥50,000，其他币种按汇率折算，可在页面调整。</li></ul>`,
- 'b-settle':`<h3>结算记录（自动）</h3><ul><li>结果跟随上游，平台不人工改判，不提供作废。</li><li>源平台出结果即封盘并撤销挂单，进入争议期；最终确认后 5 个币种池同时自动兑付。</li><li>已结算列表按币种显示用户兑付与做市账户盈亏。</li></ul>`,
+ 'b-monitor':`<h3>市场监控</h3><ul><li>按币种池查看：显示价格、买一 / 卖一、源价格 / 做市参考价（及临近封盘、单边冲击等加宽原因）、偏离（超过阈值标红，仅监控）、成交额。</li><li>交易规则栏：费率（首期 0%）、单笔最大、挂单上限、价格保护、变动单位、自成交保护。</li><li>操作：编辑、暂停 / 恢复、提前封盘、下架，均二次确认并记录。</li><li>下架：停止交易，从首页和搜索移除，撤销全部挂单；持仓保留，等待源平台结果自动结算。不可撤回。</li></ul><h4>源数据中断</h4><ul><li>拉取失败 1 次：做市账户撤销全部报价。</li><li>连续失败 3 次（可配置，约 90 秒）：暂停全部交易并撤销全部用户挂单。</li><li>恢复后自动恢复交易，做市重新报价。</li></ul>`,
+ 'b-mm':`<h3>做市账户与风控额度</h3><h4>做市账户的作用与盈利 ${NEW}</h4><ul><li>做市账户把 Polymarket 价格变成本平台盘口上真实可成交的挂单；没有它，新事件盘口为空，第一笔单无法成交。</li><li>份额成对生成：一份「是」加一份「否」合计永远值 1 个面值。做市账户不需要先持有份额就能挂卖单，「0.48 卖出是」等价于「0.52 买入否」，成交时系统新生成一对份额分给双方。同理，「0.46 买入是」在第二个结果的盘口上显示为「0.54 卖出否」。</li><li>两边都有人成交时赚价差：用户甲 0.48 买「是」、用户乙 0.54 买「否」，做市账户分别付 0.52、0.46，凑成一对共付 0.98，必得 1，赚 0.02。</li><li>只有一边成交时承担结果风险：做市账户持有 100 份「否」成本 52，「否」赢得 100，「是」赢亏 52；若源价格 0.47 准确，期望约 +1，单场波动大，由库存偏移、库存上限和三道额度控制。</li><li>做市账户需要启动资金，每生成一对份额都要先垫付对价；资金额度即这笔钱的上限。</li></ul><h4>待定 ${NEW}</h4><ul><li>做市账户只挂单、不吃单（重新报价时遇到会立即成交的用户挂单，改挂在其后一档，不吃用户旧挂单）。</li><li>某一侧报价被吃空后立即补单，不等 30 秒定时重报。</li><li>做市账户触顶导致盘口一侧为空时，H5 按钮提示「暂无卖单，可指定价格挂单」。</li><li>做市启动资金的出资主体与所在金刚通讯账户。</li></ul><h4>额度</h4><ul><li>做市账户以普通用户身份在 5 个币种池双边报价，平台风险来自做市库存。</li><li>报价参数（按事件，份额计）：价差 2 分、3 档、每档 200 份、单市场库存上限 3,000 份，含义与例子见「审核上架」说明。</li><li>每个币种三道额度：资金额度（用满后只挂卖单）、单事件合计敞口上限（到达后该事件只挂卖单）、当日亏损上限（到达后停止该币种全部报价，需运营手动恢复）。</li><li>默认额度：人民币池 ¥200,000 / ¥20,000 / ¥50,000，其他币种按汇率折算，可在页面调整。</li></ul>`,
+ 'b-settle':`<h3>结算记录（自动）</h3><h4>结果来源与判断口径</h4><ul><li>读取 Polymarket 公开接口（Gamma 市场接口的 closed、umaResolutionStatus、outcomePrices，及 Data API 结算状态接口），不爬网页。</li><li>状态变为 proposed（有人提交结果、进入争议期）或 closed = true：立即封盘、撤销全部挂单。</li><li>状态变为 resolved 且价格为 1 / 0（50-50 为 0.5 / 0.5）：自动兑付。价格接近 1 但未 resolved 不结算；disputed 时继续等待。</li><li>异常转人工、不自动兑付，结算记录标记「待排查」：状态与价格不一致；争议期超过结算待确认告警时长（默认 48 小时，系统参数可配）仍未 resolved；结果选项对不上。排查可核对链上 UMA 数据，但结果仍以 Polymarket 为准，不人工改判。</li><li>比分网站、其他预测平台的数据不作为结算依据，只用于告警。</li></ul><h4>其他</h4><ul><li>结果跟随上游，平台不人工改判，不提供作废。</li><li>源平台出结果即封盘并撤销挂单，进入争议期；最终确认后 5 个币种池同时自动兑付。</li><li>已结算列表按币种显示用户兑付与做市账户盈亏。</li></ul>`,
  'b-orders':`<h3>订单查询</h3><ul><li>按币种池查看用户订单（不含做市账户）。</li><li>汇总：订单数、挂单中、撤单 / 取消、成交额、下单用户。</li></ul>`,
- 'b-params':`<h3>系统参数 ${NEW}</h3><ul><li>需求文档第十一章所列业务参数都在此页配置，分为交易规则、封盘与同步、自动上架、币种四组；做市额度在「做市账户」页配置。</li><li>保存前二次确认，列出修改前后的值，写入操作日志；保存后对新订单和下一次同步立即生效，已有挂单不受影响。</li><li>面值在币种有持仓后不可修改。</li><li>后台角色与权限由管理员在通用权限模块配置。</li></ul>`,
+ 'b-params':`<h3>系统参数 ${NEW}</h3><p>以下业务参数都在此页配置。修改要二次确认（列出修改前后的值），并记入操作日志；保存后对新订单、下一次同步、下一轮做市报价立即生效，已有挂单不受影响。每项写明：它控制什么、具体影响哪里。</p>
+<h4>交易规则</h4><ul>
+<li><b>吃单费率（默认 0%）</b>：用户立即成交，或指定价格时能立即成交的那部分，按成交金额收取的手续费比例。影响：H5 下单试算与订单详情的「手续费」、成交扣款；B 端市场监控顶部「交易规则」栏。首期为 0。</li>
+<li><b>挂单费率（默认 0%）</b>：用户挂在盘口的单被别人吃掉时，挂单方收取的手续费比例。影响同上。</li>
+<li><b>市价单价格保护（默认 0.10）</b>：立即成交最多吃到「下单时最优价 ± 该值」，超出范围的部分自动取消（R-303）。影响：H5 立即成交试算的「最差成交价」、提示「价格保护范围内暂无可成交的卖单 / 买单」、订单状态「部分成交 · 余量已取消」「未成交（超出价格保护）」、订单详情「最差价保护」。</li>
+<li><b>市价单二次确认阈值（默认 1%）</b>：用户点确认时系统重新试算，成交均价变化或可成交份额减少超过该比例，弹出「价格变化二次确认」（R-304）。影响：H5 下单确认流程。</li>
+<li><b>单人最大挂单数（默认 50 笔）</b>：一个用户同时存在的未完全成交挂单上限，达到后「指定价格」下单按钮置灰并提示「挂单数已达上限」（R-302）。影响：H5 下单面板、持仓 · 挂单页的空状态提示。</li>
+<li><b>显示价改取最新成交价的价差阈值（默认 0.10）</b>：盘口卖一 − 买一超过该值时，概率不再取买卖中间价，改取最新成交价（R-104 第 2 条）。影响：H5 首页概率、详情大数字与走势图、持仓现价与持仓市值、群聊卡片概率。</li></ul>
+<h4>做市默认参数（新上架事件）</h4><ul><li><b>默认价差 / 档位 / 每档份额 / 库存上限（0.02 / 3 档 / 200 份 / 3,000 份）</b>：新上架事件（人工审核上架与自动上架）做市参数的初始值。修改只影响之后上架的事件，已上架事件在其「编辑」中单独改。影响：审核上架表单默认值、自动上架事件的做市报价。</li></ul><h4>做市定价（M-102）</h4><ul>
+<li><b>最大库存偏移（默认 0.015）</b>：做市账户在某市场某币种池的净持仓达到库存上限时，报价中心最多偏离 Polymarket 价格多少；持仓越少偏得越少，设为 0 即不偏移。不得超过默认价差的 3/4，保存时校验；单个事件价差较小时按该事件价差的 3/4 自动封顶。影响：做市账户在盘口挂单的价格；B 端市场监控「做市参考价」。</li>
+<li><b>临近封盘加宽窗口（默认 30 分钟）/ 临近封盘价差倍数（默认 2）</b>：距封盘不足该时长时，做市买卖价差乘以倍数，分钟级事件不适用。影响：做市挂单价格；市场监控显示「临近封盘加宽」。</li>
+<li><b>单边冲击阈值（默认 1,000 份）/ 统计窗口（默认 5 分钟）/ 加宽（默认 0.01）</b>：窗口内某市场某币种池同一方向的吃单净额达到阈值时，做市每边再多让出「加宽」的价格。影响：做市挂单价格；市场监控显示「单边冲击加宽」。</li>
+<li><b>源价格新鲜度（默认 60 秒）</b>：Polymarket 价格超过该时长没有更新，视为不可信，按源数据中断处理，做市撤销报价。影响：做市报价；B 端同步状态栏。</li>
+<li><b>源价格单次跳变阈值（默认 0.10）</b>：一次同步中价格变动超过该值，做市本轮不报价、下一轮按新价格报（M-105）。影响：做市报价；做市账户页显示「源价格单次跳变超过阈值，暂停报价一轮」。</li></ul>
+<h4>封盘与同步</h4><ul>
+<li><b>单场比赛封盘提前量（默认 5 分钟）</b>：新上架单场比赛的默认值，开赛前该时长封盘并撤销全部挂单；已上架事件在「编辑」里单独改。影响：H5 封盘时间与倒计时、封盘后从首页消失；B 端审核上架的默认值。</li>
+<li><b>分钟级事件提前封盘（默认 60 秒）</b>：BTC 15 分钟等每一轮结束前该时长封盘并撤单。影响：H5 BTC 详情倒计时与「已封盘 · N 秒后出结果」。原型演示压缩为 12 秒。</li>
+<li><b>价格与状态同步周期（默认 30 秒）</b>：多久从 Polymarket 拉一次价格与市场状态（是否已出结果）。影响：做市定时重报频率（M-104）、出结果后封盘的及时性（S-01）；B 端同步状态栏倒计时。</li>
+<li><b>分钟级市场同步周期（默认 5 秒）</b>：同上，仅用于分钟级事件。</li>
+<li><b>事件信息同步周期（默认 5 分钟）</b>：多久同步一次标题、规则、开赛时间、新增选项，并重新检查待审核事件是否满足自动上架。影响：事件同步池、自动上架、改期后的封盘时间。</li>
+<li><b>源数据连续失败暂停阈值（默认 3 次）</b>：拉取连续失败该次数，暂停全部交易并撤销全部挂单；失败 1 次时做市先撤销报价。影响：全部市场；H5 状态条「暂停中」；B 端同步状态栏与同步日志。</li>
+<li><b>监控偏离标红阈值（默认 5 个百分点）</b>：显示价格与 Polymarket 价格相差超过该值时标红，仅作提示，不影响交易。影响：B 端市场监控「偏离」列。</li>
+<li><b>结算待确认告警时长（默认 48 小时）</b>：进入争议期超过该时长仍未最终确认，不自动兑付，结算记录标「待排查」转人工（S-02a）。影响：B 端结算记录。</li></ul>
+<h4>自动上架</h4><ul>
+<li><b>源交易量下限（默认 $50K）</b>：同步池中事件在 Polymarket 的交易量低于该值时不自动上架，进入待审核并显示原因（B-104、B-105）。分类白名单与屏蔽规则在事件同步池配置。影响：B 端事件同步池。</li></ul>
+<h4>币种</h4><ul>
+<li><b>面值（只读）</b>：每份猜中时兑付的金额，也是价格换算单位（如越南盾 ₫1,000，概率 0.47 显示为 ₫470）。该币种有持仓后不可改。影响：所有价格、金额显示与结算兑付。</li>
+<li><b>单笔最大</b>：一笔订单的最大金额；立即买入按投入金额、指定价格按价格 × 份额、立即卖出按卖一价 × 份额计算（R-301）。影响：H5 下单校验，超出提示「单笔最大 X」。</li></ul>
+<p>每个参数名后有「?」，点击弹窗显示该字段的含义与控制的位置，一句话说不清的附例子；点「知道了」或遮罩关闭，不改变页面布局，已输入未保存的值保留。</p><h4>不在此页的参数</h4><ul><li>单个事件的做市报价参数：在「审核上架」或市场监控「编辑」中按事件修改；新事件的默认值在本页「做市默认参数」中配置。</li><li>做市风控额度（资金额度、单事件敞口、当日亏损）：按币种配置，在「做市账户」页。</li><li>后台角色与权限：由管理员在通用权限模块配置。</li></ul>`,
  'b-audit':`<h3>操作日志</h3><ul><li>记录上架、编辑、忽略 / 恢复、暂停 / 恢复、提前封盘、下架、做市开关、额度调整、恢复做市报价、自动上架开关、系统参数修改。</li><li>只读，不可删除。</li></ul>`
 };
 function renderSpec(){
