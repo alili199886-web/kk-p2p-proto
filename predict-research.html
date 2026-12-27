@@ -45,7 +45,7 @@ tr:last-child td{border-bottom:0}
 <li><b>形态</b>：按独立项目设计，首期原型做 H5 与 B 端运营后台（PC 端暂缓）。账户、登录、币种与资金由金刚通讯提供，本产品对接；金刚通讯群聊入口与消息通知不做。</li>
 <li><b>收费</b>：首期不收手续费；之后对吃单收费、挂单免费。</li>
 </ul>
-<p style="color:#64748b;font-size:13px">事件和概率数据于 2026 年 12 月 16 日读取自 polymarket.com/zh 各分类页；Polymarket 数据接口在调研环境被网络拦截，未能直接拉取。本版（v1.4）于 2026 年 12 月 21 日按评审结论更新第三至六章。</p></div>
+<p style="color:#64748b;font-size:13px">事件和概率数据于 2026 年 12 月 16 日读取自 polymarket.com/zh 各分类页；Polymarket 数据接口在调研环境被网络拦截，未能直接拉取。本版（v1.4）于 2026 年 12 月 21 日按评审结论更新第三至六章。第四章「Polymarket 数据接口」于 2026 年 12 月 27 日按 Polymarket 官方开发文档补充。</p></div>
 
 <h2 id="s1">一、Polymarket 事件大类与小类</h2>
 <p>政治、科技、文化三类在售市场最多，体育的单场比赛市场按天滚动生成，数量不固定。下表为中文站各分类页显示的小类标签，括号内为当时在售市场数。</p>
@@ -160,6 +160,20 @@ tr:last-child td{border-bottom:0}
 <li>源数据中断：拉取失败 1 次，做市账户撤销全部报价；连续失败 3 次（约 90 秒），暂停全部交易并撤销全部用户挂单；恢复后自动恢复交易。</li>
 <li>运营操作：编辑（只能改翻译措辞、分类、封盘提前量、做市参数）、暂停 / 恢复、提前封盘、下架（停止交易、从首页移除、撤单，持仓等待结算）。全部二次确认并记入操作日志；后台角色权限由管理员自行配置。</li>
 <li>结算：源平台出结果即封盘并撤单，进入争议期；最终确认后 5 个币种池同时自动兑付。多选事件每个选项独立结算。</li>
+</ul>
+<h3>Polymarket 数据接口</h3>
+<p>Polymarket 的数据接口全部公开，不需要 API key、鉴权或钱包。以下按 2026 年 12 月 27 日查阅的官方文档（docs.polymarket.com）整理，本产品涉及两类接口：</p>
+<div class="scroll"><table><thead><tr><th>接口</th><th>地址</th><th>本产品用途</th><th>关键字段</th></tr></thead><tbody>
+<tr><td>Gamma API（事件与市场数据）</td><td>gamma-api.polymarket.com<br>/events、/markets、/markets/slug/{slug}</td><td>事件发现与信息同步（5 分钟）、价格与状态同步（30 秒）、封盘判断、自动上架的交易量门槛</td><td>标题、规则描述、结束时间；outcomes / outcomePrices（两个数组一一对应，价格即隐含概率）；volume / liquidity；active / closed / acceptingOrders；umaResolutionStatus</td></tr>
+<tr><td>Data API 结算状态（结果接口）</td><td>data-api.polymarket.com<br>GET /v2/resolutions</td><td>结算判定：读取结算进度和最终兑付值</td><td>status（initialized → posed → proposed → challenged / disputed / reproposed → resolved）；was_disputed、was_arbitrated；payouts；resolved_at、expected_settlement_time</td></tr>
+</tbody></table></div>
+<ul>
+<li>查询结果：/v2/resolutions 按 UMA question_id、condition id 或 Gamma 事件 ID 查询，后两种一次最多 20 个。结算后返回 payouts，即每个结果每份的兑付值；接口没有单独的「获胜结果」字段，按 payouts 判断：1 / 0 为对应结果胜出，0.5 / 0.5 为 50-50。</li>
+<li>状态对应：proposed、challenged、disputed、reproposed 对应本平台「已封盘 · 争议期」；status 为 resolved 且带 payouts 时自动兑付。expected_settlement_time 只是估计时间，不作为承诺展示给用户。</li>
+<li>Gamma 字段的坑：有开发者反馈，部分已结束、官网已不展示的体育市场，Gamma 仍返回 active=true、closed=false，而 umaResolutionStatus 已是 proposed。判断是否出结果要看结算状态，不能只看 active / closed。</li>
+<li>结算数据本身记录在链上（UMA 预言机），Gamma 是 Polymarket 提供的索引服务，额外补充分类、交易量等信息。</li>
+<li>建议用法：同步与展示用 Gamma API，结算以 /v2/resolutions 为准；两个来源对不上，或超过 48 小时仍未结算时，转人工排查。接口可能返回 429 / 503，按响应头 Retry-After 重试；每个响应带 x-trace-id，便于向 Polymarket 反馈问题。</li>
+<li>首期不需要 CLOB 交易接口：本平台自建订单簿，不在 Polymarket 下单。</li>
 </ul>
 
 <h2 id="s5">五、数据字段字典</h2>
