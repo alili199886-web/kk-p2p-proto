@@ -2621,6 +2621,9 @@ const BAL = reactive({ kk_wang88: 1200, feima2020: 150, lucky_chen: 860, tiger_8
 })();
 
 /* ---------- 公共规则 ---------- */
+/* 延期 / 腰斩等待上限跟随 cm_void_wait_hours，文案不写死 */
+const delayWhy = () => `延期超过 ${cfgVal('cm_void_wait_hours')} 小时`;
+const forceReasons = () => FORCE_REASONS.map((x) => (/^延期超过/.test(x) ? delayWhy() : x));
 const objPend = (m) => OBJS.filter((o) => o.mid === m.id && o.st === 'pending');
 const objOff = (m, why) => objPend(m).forEach((o) => { o.st = 'off'; o.reply = why; });
 const vioOf = (uid) => VIOS.filter((v) => v.uid === uid && v.st === 'valid').sort((a, b) => tsOf(b.at) - tsOf(a.at));
@@ -2728,7 +2731,8 @@ const PREVIEW_TPL = `
     <div><span>庄家净盈亏</span><b>{{ sgn(pv.oldNet) }} → {{ sgn(pv.newNet) }}（差额 {{ sgn(pv.bd) }}）</b></div>
     <div><span>玩家</span><b>{{ pv.list.length }} 人受影响 · 扣回 ¥{{ money(pv.minus) }} · 补发 ¥{{ money(pv.plus) }}</b></div>
     <div><span>余额不足</span><b :class="pv.nShort ? 'kk-lose' : ''">{{ pv.nShort ? pv.nShort + ' 人，缺口 ¥' + money(pv.pShort + pv.bShort) : '无' }}</b></div>
-    <div v-if="pv.nShort"><span>缺口承担</span><b>庄家 ¥{{ money(pv.bear) }} · 平台 ¥{{ money(pv.plat) }}</b></div>
+    <div v-if="pv.nShort"><span>庄家承担缺口</span><b>¥{{ money(pv.bear) }}</b></div>
+    <div><span>平台垫付合计</span><b :class="pv.plat ? 'kk-lose' : ''">¥{{ money(pv.plat) }}</b></div>
     <table class="kk-sub-table" style="margin-top:8px"><thead><tr><th>会员</th><th style="text-align:right">应调整</th><th style="text-align:right">实际调整</th><th style="text-align:right">待追缴</th></tr></thead><tbody>
       <tr v-for="a in pv.list" :key="a.acc"><td>{{ a.acc }}</td><td class="kk-mono" style="text-align:right">{{ sgn(a.d) }}</td><td class="kk-mono" style="text-align:right">{{ sgn(a.real) }}</td><td class="kk-mono" style="text-align:right">{{ a.short ? '¥' + money(a.short) : '—' }}</td></tr>
       <tr><td>{{ m.acc }}（庄家）</td><td class="kk-mono" style="text-align:right">{{ sgn(pv.bd) }}</td><td class="kk-mono" style="text-align:right">{{ sgn(pv.bReal - pv.bear) }}</td><td class="kk-mono" style="text-align:right">{{ pv.bShort + pv.owe ? '¥' + money(pv.bShort + pv.owe) : '—' }}</td></tr>
@@ -2935,7 +2939,7 @@ const AbnDialog = {
       tried.value = true; if (tErr.value || !f.note.trim()) return; const mk = m.value, from = CM_ST[mk.status].label, old = mk.kickoff, n = f.note.trim();
       if (f.type === '取消') forceClose(mk, '比赛取消', n);
       else if (f.type === '腰斩' || f.tbd) { if (['open', 'soldout', 'overdue', 'rejected_result'].includes(mk.status)) mk.status = 'sealed'; const at = (mk.abn && mk.abn.at) || nowFull(); mk.abn = Object.assign({ by: '运营发起', at, ev: null }, mk.abn || {}, { type: f.type, tbd: f.tbd, note: n, st: 'waiting', until: (f.type === '腰斩' ? tsOf(at) : base.value) + W() * 3600e3 }); qlog(mk, '赛事异常', from, '等待恢复（' + f.type + '）', n); }
-      else if (kickTs(f.t) - base.value > W() * 3600e3) forceClose(mk, '延期超过 48 小时', n);
+      else if (kickTs(f.t) - base.value > W() * 3600e3) forceClose(mk, delayWhy(), n);
       else { mk.delay = mk.delay || mk.kickoff; mk.kickoff = f.t.trim(); mk.abn = null; mk.status = 'sealed'; mk.results = null; mk.rejN = 0; mk.over = null; qlog(mk, '赛事异常', old, mk.kickoff, n, { cat: '盘【开赛时间】' }); }
       show.value = false; window.$message.success('已处理'); emit('done');
     }
@@ -2961,7 +2965,7 @@ const AbnTab = {
       window.$dialog.info({ title: '比赛已完赛', content: '立即开放庄家录入赛果，从现在起重新计时 12 小时。确认？', positiveText: '确认', negativeText: '取消', onPositiveClick: () => { m.abn = null; m.status = 'sealed'; qlog(m, '赛事异常', '等待恢复（腰斩）', '已封盘，开放录入', '比赛已完赛'); show.value = false; window.$message.success('已开放录入'); } });
     }
     const rej = (m) => rs.value.open({ title: '驳回申报 · ' + cmName(m), okText: '确认驳回', danger: true, label: '驳回原因', tips: ['驳回后录入计时按剩余时长继续，盘不恢复收单。'], payload: { m, k: 'rej' } });
-    const down = (m) => rs.value.open({ title: '强制下架 · ' + cmName(m), okText: '确认下架', danger: true, presets: FORCE_REASONS, prefill: m.abn.type === '腰斩' ? '腰斩无法确认结果' : '延期超过 48 小时', tips: ['投注全额原路退回，押金全额释放，不可逆。'], payload: { m, k: 'down' } });
+    const down = (m) => rs.value.open({ title: '强制下架 · ' + cmName(m), okText: '确认下架', danger: true, presets: forceReasons(), prefill: m.abn.type === '腰斩' ? '腰斩无法确认结果' : delayWhy(), tips: ['投注全额原路退回，押金全额释放，不可逆。'], payload: { m, k: 'down' } });
     function onR({ preset, text, payload }) { const { m, k } = payload; if (k === 'down') forceClose(m, preset, text); else { m.abn = { type: m.abn.type, st: 'rejected', msg: text }; qlog(m, '赛事异常', '待处理', '已驳回', text); } show.value = false; window.$message.success('已处理'); }
     const columns = [...colBase, { title: '原开赛时间', key: 'k', width: 110, render: (m) => m.delay || m.kickoff }, { title: '异常类型', key: 't', width: 90, render: (m) => m.abn.type }, { title: '新开赛时间', key: 'n', width: 110, render: (m) => (m.abn.type !== '延期' ? '—' : m.abn.tbd ? '时间未定' : m.abn.newT) }, soldCol,
       { title: '提交时间', key: 'at', width: 160, render: (m) => m.abn.at }, { title: '最晚等待', key: 'u', width: 120, render: (m) => (m.abn.until ? cRed(tsK(m.abn.until) + (late(m) ? ' 已到期' : ''), late(m)) : '—') },
@@ -3567,7 +3571,7 @@ const MarketDetail = {
       if (!m) return;
       cur.value = m;
       reasonRef.value.open({
-        title: '强制下架 · ' + cmName(m), okText: '确认下架', danger: true, presets: FORCE_REASONS,
+        title: '强制下架 · ' + cmName(m), okText: '确认下架', danger: true, presets: forceReasons(),
         tips: ['不区分原因，一律全额退回：全部成交撤销，玩家投注金额原路退回，庄家押金全额解冻，本场不计盈亏；即使赛果已产生也不按赛果结算；', '赛事立即从 C 端赛事列表与赛果页消失，庄家在卖单「私盘」页签中看到该场为「已撤销」；', '此操作不可逆，庄家将收到站内信通知。'],
         payload: { m },
       });
@@ -4156,7 +4160,7 @@ const C_SPEC = {
         type: 'flow', title: '运营处置',
         flow: [
           '按状态 / 庄家 / 疑似自成交筛选，进入盘详情',
-          { t: '赛事异常（取消 / 延期或腰斩超 48 小时）或盘口存在操纵等风险？', k: 'judge', side: '否：继续观察' },
+          { t: '赛事异常（取消 / 延期或腰斩超过等待上限）或盘口存在操纵等风险？', k: 'judge', side: '否：继续观察' },
           '强制下架：选原因类型 + 补充说明，二次确认',
           { t: '盘关闭，投注全额退回、押金释放，写日志并站内信通知庄家', k: 'end' },
         ],
@@ -4210,13 +4214,13 @@ const C_SPEC = {
       {
         type: 'rule', title: '强制下架',
         list: [
-          '适用：赛事异常（比赛取消、延期超过 48 小时、腰斩无法确认结果）与风控原因（庄家违规、赔率异常、赛事不存在）。',
+          '适用：赛事异常（比赛取消、延期超过等待上限（cm_void_wait_hours，默认 48 小时）、腰斩无法确认结果）与风控原因（庄家违规、赔率异常、赛事不存在）。',
           '不区分原因，一律全额退回：即使比赛照常进行、赛果已产生，风控原因下架后同样不按赛果结算——这类盘的交易被认定为无效。',
           '与庄家「赛事下架」区分：赛事下架由庄家操作，盘进入已封盘，已成交子单照常等待赛果结算；强制下架由运营操作，盘进入已撤销，全部撤销退回。',
           '效果：盘状态变为「已撤销」；赛事立即从 C 端赛事列表与赛果页消失，庄家在卖单「私盘」页签中看到该场为「已撤销」；全部成交撤销，玩家投注金额原路退回；押金全额解冻，不计盈亏；不可逆。',
           '赛果待审中被强制下架：待审记录失效，不再结算。',
           '开盘待审、开盘已驳回不可强制下架（未上架、无成交），由球友盘审核驳回处理。',
-          '必须选择原因类型并填写补充说明（1 ~ 200 字），写入操盘日志并推送站内信。原因类型：比赛取消、延期超过 48 小时、腰斩无法确认结果、庄家违规、赔率异常、赛事不存在、其他。',
+          '必须选择原因类型并填写补充说明（1 ~ 200 字），写入操盘日志并推送站内信。原因类型：比赛取消、延期超过等待上限（cm_void_wait_hours，默认 48 小时）、腰斩无法确认结果、庄家违规、赔率异常、赛事不存在、其他。',
           '后台不提供调水、封盘、修改赔率；未结算的盘用强制下架处置，已结算的盘用撤销结算（二期）。',
           '疑似自成交：子单买家与庄家为同一账号（庄家自投）、同 IP 或同设备任一命中即标记，统一标注「疑似自成交」、不区分类型，悬浮显示命中维度；仅作提示，不拦截成交、不影响结算。C 端允许庄家投自己的盘，界面无提示；风控依靠调水全程留痕、本标注与赛果审核时的核验。',
         ],
@@ -4365,11 +4369,11 @@ C_SPEC['audit-index'].blocks.unshift(
   { type: 'new', title: '二期：凭证与核对' + OP2(48047), list: ['开盘审核、赛果审核详情展示凭证，多版按时间倒序保留；上线前提交的显示「无凭证」，仍可审核。', '核对项全部勾选后才能通过；勾选结果随审核记录保存。', '开盘审核新增「退回补充」：押金保持冻结，庄家只能补充凭证；到开赛时间仍未通过，系统自动驳回并释放押金。', '疑似同场：同商户、对阵相同（含主客互换）、开赛相差 3 小时以内，比分不同标红，仅提示不拦截。'] },
   { type: 'flow', title: '二期：超时与代录' + OP2(48619), flow: ['开放录入，庄家 12 小时内录入（驳回后重新计时）', { t: '超时，或累计驳回满 3 次？', k: 'judge', side: '否：进入赛果待审' }, '转「逾期未录」，庄家不能再录，进入待代录', { t: '运营能核实比分？', k: 'judge', side: '否：强制下架（赛果无法核实），全额退回' }, '代录比分与凭证，由另一名运营审核', { t: '通过后立即结算，庄家照常赔付', k: 'end' }] },
   { type: 'rule', title: '二期：赛果异议' + OP2(49942), list: ['赛果待审的盘有待处理异议时不能通过，可以直接驳回；驳回或下架后异议自动关闭。', '成立：待审的赛果按驳回处理；已结算的发起撤销结算，仍需另一人复核。', '回复提交人可见，不要填写内部信息。'] },
-  { type: 'rule', title: '二期：赛事异常' + OP2(49945), list: ['延期不超过原开赛后 48 小时：更新开赛时间，投注继续有效；超过则强制下架。多次延期都以最初的开赛时间计算。', '时间未定、腰斩：等待恢复，最晚 48 小时，到期标红，由运营下架，系统不自动处理。', '处理期间庄家录入计时暂停；驳回后按剩余时长继续。'] },
+  { type: 'rule', title: '二期：赛事异常' + OP2(49945), list: ['等待上限读取 `cm_void_wait_hours`（默认 48 小时），页面文案跟随配置。', '延期不超过原开赛后的等待上限：更新开赛时间，投注继续有效；超过则强制下架。多次延期都以最初的开赛时间计算。', '时间未定、腰斩：等待恢复，到等待上限仍未恢复标红，由运营下架，系统不自动处理。', '处理期间庄家录入计时暂停；驳回后按剩余时长继续。'] },
   { type: 'perm', title: '二期：权限', table: { head: ROLE_HEAD, rows: [['退回补充', '可编辑', '可编辑'], ['代录赛果', '可编辑', '需授权'], ['赛果异议处理', '可编辑', '需授权'], ['赛事异常处理', '可编辑', '需授权']] } });
 C_SPEC['banker-index'].blocks.unshift(
   { type: 'flow', title: '二期：撤销结算' + OP2(48045), flow: ['首次结算后 24 小时内发起，选择改判或整场作废，填写责任方、凭证、原因', '冻结庄家资金 = min(可用余额, 押金 + 原净盈亏)', { t: '另一名运营复核通过？', k: 'judge', side: '否：解冻资金，结果不变' }, { t: '一次处理中完成冲正与重新结算（或退款），不恢复收单', k: 'end' }] },
-  { type: 'rule', title: '二期：余额不足', list: ['扣款最多扣到余额为 0，应收款的会员全额到账。', '庄家录错：玩家扣不足的部分由庄家承担，庄家不足由平台垫付并记庄家待追缴。', '运营审错或其他：玩家扣不足的部分由平台承担。', '待追缴从之后的派彩、退款、押金退回、坐庄盈利、转入资金中优先抵扣，追回后归还承担方。'] },
+  { type: 'rule', title: '二期：余额不足', list: ['扣款最多扣到余额为 0，应收款的会员全额到账。', '庄家录错：玩家扣不足的部分由庄家承担，庄家不足由平台垫付并记庄家待追缴。', '运营审错或其他：玩家扣不足的部分由平台承担。', '影响预览与复核页固定展示「平台垫付合计」，没有缺口时为 0。', '待追缴从之后的派彩、退款、押金退回、坐庄盈利、转入资金中优先抵扣，追回后归还承担方。'] },
   { type: 'rule', title: '二期：计算举例', list: ['收 299.79，原赛果 1:1 派彩 203.27，净盈亏 +96.52；改判 2:1 派彩 250.00，净盈亏 +49.79，庄家差额 −46.73。', '玩家 A 余额 150，应扣 203.27，缺口 53.27。庄家录错时庄家共扣 100.00；运营审错时平台承担 53.27。演示盘为「沿江码头 vs 麦田农机」。'] },
   { type: 'new', title: '二期：比分风险分布' + OP2(49949), list: ['盘详情与赛果审核详情展示 7×7 表，每格为该比分开出时的庄家净盈亏。', '6+ 取该范围内对庄家最不利的比分；录入比分的精确金额在表格上方单独展示。', '橙框为当前比分，虚框为玩家主张的比分。仅查看。'] },
   { type: 'perm', title: '二期：权限', table: { head: ROLE_HEAD, rows: [['撤销结算发起', '可编辑', '需授权'], ['撤销结算复核', '可编辑', '需授权'], ['待追缴查询', '可见', '可见']] } });

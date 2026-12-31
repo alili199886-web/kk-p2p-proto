@@ -1640,6 +1640,10 @@ function v2ownEv(c){
     ${can?`<div class="v2-kv" style="align-items:center;margin-top:4px"><span>比赛延期、取消或中断</span><b><span class="v2-act off" onclick="v2abnOpen('${c.id}')">申报赛事异常</span></b></div>`:''}
   </div>`;
 }
+/* 玩家只看图片：不展示庄家填写的链接与说明，接口也不返回（评审口径 12-31） */
+function evPlayer(ev){
+  return ev.imgs.length?evView({imgs:ev.imgs,links:[],note:''}):'<div class="v2-hint n" style="margin:0;text-align:center;padding:18px 12px">庄家未上传图片，凭证由平台核对</div>';
+}
 function v2showEv(id,kind){
   const c=A.find(id),l=(kind==='open'?c.evOpen:c.evRes)||[];
   A.modal({title:kind==='open'?'赛事凭证':'赛果凭证',one:'关闭',body:l.slice().reverse().map((e,i)=>`<div class="v2-flat" style="${i?'':'margin-top:0'}">
@@ -1739,7 +1743,7 @@ function v2objOpen(id,role){
   const c=A.find(id),r=c.evRes&&c.evRes[c.evRes.length-1];evNew('obj');
   A.modal({title:'赛果异议',ok:'提交',
     body:`<div class="v2-kv"><span>当前比分</span><b><b style="font-weight:700">${v2sc(c.score)}</b>${r?` · <span class="v2-link" onclick="var n=v2id('ob-ev');n.style.display=n.style.display?'':'none'">查看赛果凭证</span>`:''}</b></div>
-      ${r?`<div id="ob-ev" class="v2-flat" style="display:none">${evView(r)}</div>`:''}
+      ${r?`<div id="ob-ev" class="v2-flat" style="display:none">${role==='play'?evPlayer(r):evView(r)}</div>`:''}
       <div class="v2-lab">正确比分<i>*</i></div>${v2scoreIn(c,'ob')}<div class="v2-flat" id="ev-obj"></div>`,
     mount:()=>evMount('ev-obj','obj',V2TIP.obj),
     onOk:()=>{
@@ -1769,7 +1773,7 @@ function v2match(c){
   if((k==='pending'||k==='settled')&&bet&&!c.mine)h.push(`<div class="v2-box" style="padding:10px 12px"><div class="v2-kv" style="align-items:center"><span class="v2-link" style="color:#E07A00" onclick="v2playerEv('${c.id}')">${r?'查看赛果凭证':''}</span><b>${v2objBtn(c,'play')}</b></div></div>`);
   return h.join('');
 }
-function v2playerEv(id){const c=A.find(id),r=c.evRes[c.evRes.length-1];A.modal({title:'赛果凭证',one:'关闭',body:`<div class="v2-kv" style="margin-bottom:8px"><span>比分 ${v2sc(r.score)}</span><b>${r.at}</b></div>${evView(r)}`})}
+function v2playerEv(id){const c=A.find(id),r=c.evRes[c.evRes.length-1];A.modal({title:'赛果凭证',one:'关闭',body:`<div class="v2-kv" style="margin-bottom:8px"><span>比分 ${v2sc(r.score)}</span><b>${r.at}</b></div>${evPlayer(r)}`})}
 /* 买单卡片附加信息 */
 function v2buy(cid){
   const c=A.find(cid);if(!c)return '';
@@ -1806,12 +1810,12 @@ const V2D={
   expire:c=>{c.objEnd=true},
   abCancel:c=>{c.closeWhy='比赛取消';c.abn=null;v2close(c)},
   abDelay:c=>{const a=c.abn,o=v2parse(c.delay||c.time),t=a.newT&&v2parse(a.newT)?v2parse(a.newT):o+24*3600e3;c.abn=null;
-    if(t-o>V2.waitH*3600e3){c.closeWhy='延期超过 48 小时';v2close(c);return}
+    if(t-o>V2.waitH*3600e3){c.closeWhy=`延期超过 ${V2.waitH} 小时`;v2close(c);return}
     c.delay=c.delay||c.time;c.time=v2fmt(t);A.set(c,'sealed');c.score=null;c.rejN=0;c.kicked=false;c.ended=false;c.dl=null;c.remain=null},
   abWait:c=>{const a=c.abn;a.st='waiting';a.until=a.type==='腰斩'?v2after(V2.waitH):v2parse(c.time)+V2.waitH*3600e3},
   abNo:c=>{c.abn.st='rejected';c.abn.msg='主办方页面显示比赛如期进行，申报不属实。';v2resume(c)},
   abBack:c=>{const y=c.abn.type==='腰斩';if(y){c.abn=null;c.remain=null;A.set(c,'sealed');V2D.end(c)}else{c.abn.newT=v2fmt(v2parse(c.time)+30*3600e3);V2D.abDelay(c)}},
-  abForce:c=>{c.closeWhy=c.abn.type==='腰斩'?'腰斩无法确认结果':'延期超过 48 小时';c.abn=null;v2close(c)},
+  abForce:c=>{c.closeWhy=c.abn.type==='腰斩'?'腰斩无法确认结果':`延期超过 ${V2.waitH} 小时`;c.abn=null;v2close(c)},
   objNo:c=>{const o=v2obj(c);o.st='no';o.reply='经核对记分牌与主办方公告，90 分钟比分无误。'},
   objOk:c=>{const o=v2obj(c);o.st='ok';o.reply=`经核实，正确比分为 ${v2sc(o.score)}，已处理。`;
     if(A.key(c)==='settled')v2fix(c,o.score,true);else V2D.reject(c)}
@@ -1832,7 +1836,7 @@ function v2acts(c){
   if(k==='auditing')L.push(['approveOpen','运营：开盘审核通过'],['suppBack','运营：退回补充凭证'],['rejectOpen','运营：驳回开盘']);
   if(k==='supp')L.push(['autoRej','时间：到开赛仍未补充']);
   if(a==='pending'){
-    if(c.abn.type==='延期')L.push(c.abn.tbd?['abWait','运营：确认延期，等待恢复']:['abDelay','运营：确认延期（超 48 小时则下架）']);
+    if(c.abn.type==='延期')L.push(c.abn.tbd?['abWait','运营：确认延期，等待恢复']:['abDelay',`运营：确认延期（超 ${V2.waitH} 小时则下架）`]);
     if(c.abn.type==='取消')L.push(['abCancel','运营：确认取消，全额退回']);
     if(c.abn.type==='腰斩')L.push(['abWait','运营：确认腰斩，等待恢复']);
     L.push(['abNo','运营：申报不属实，驳回']);
@@ -1860,7 +1864,8 @@ function v2demo(){
     <div class="dg">凭证弹窗</div><button onclick="evSample()">添加示例图片</button><button onclick="evSample(1)">添加一张上传失败的图片</button>
     <div class="dg">全局</div>
     <button onclick="V2.susp=V2.susp?null:{until:v2fmt(v2after(7*24)),reason:'近 30 天多次逾期未录入赛果'};v2demo()">${V2.susp?'恢复开盘资格':'暂停开盘资格 7 天'}</button>
-    <button onclick="V2.openMin=V2.openMin===120?90:120;A.refresh();v2demo()">开放录入时间：${V2.openMin} 分钟（点击切换）</button></div>`:''}`;
+    <button onclick="V2.openMin=V2.openMin===120?90:120;A.refresh();v2demo()">开放录入时间：${V2.openMin} 分钟（点击切换）</button>
+    <button onclick="V2.waitH=V2.waitH===48?72:48;A.refresh();v2demo()">延期 / 腰斩等待上限：${V2.waitH} 小时（点击切换）</button></div>`:''}`;
 }
 /* 二期适配器（PC） */
 const A={
@@ -1888,7 +1893,7 @@ const A={
 };
 const v2net=c=>c.origNet!==undefined?c.origNet:cmNet(c);
 const v2adj=ds=>ds===A.day()&&V2.adj.length?+V2.adj.filter(a=>a.side==='cm').reduce((s,a)=>s+a.amt,0).toFixed(2):null;
-const V2SPEC={"live": ["赛事列表", ["封盘后带锁展示到开放录入时间（开赛后 120 分钟，后台可配），之后移除。<a href='https://op.168tzi.com/wp/49944' target='_blank'>#49944</a>", "延期的赛事展示新开赛时间与「已延期」标签。<a href='https://op.168tzi.com/wp/49945' target='_blank'>#49945</a>", "「我要开盘」必须提交赛事凭证；开盘资格被暂停时弹窗说明原因。<a href='https://op.168tzi.com/wp/48047' target='_blank'>#48047</a> <a href='https://op.168tzi.com/wp/49943' target='_blank'>#49943</a>", "单笔最多收不能超过后台上限；手动定价阈值读取后台配置。<a href='https://op.168tzi.com/wp/49948' target='_blank'>#49948</a>"]], "cmdetail": ["赛事详情（玩家）", ["赛果待审和已结算时，持有本场注单的玩家可查看最新一版赛果凭证，不展示庄家说明。<a href='https://op.168tzi.com/wp/48047' target='_blank'>#48047</a>", "「赛果有误」入口：赛果待审期间，以及首次结算后 24 小时内，每人每版赛果一次。<a href='https://op.168tzi.com/wp/49942' target='_blank'>#49942</a>", "更正后展示新比分与原比分；作废展示投注已退回。<a href='https://op.168tzi.com/wp/48045' target='_blank'>#48045</a>"]], "history": ["历史注单", ["赛果待审展示「录入比分（审核中）」，可提异议。<a href='https://op.168tzi.com/wp/49942' target='_blank'>#49942</a>", "更正后展示新输赢与「赛果已更正」；作废的注单状态为取消，投注全额退回。<a href='https://op.168tzi.com/wp/48045' target='_blank'>#48045</a>"]], "sell": ["我的坐庄与开盘详情", ["录入赛果必须提交凭证，重新录入需重新提交。<a href='https://op.168tzi.com/wp/48047' target='_blank'>#48047</a>", "开放录入后 12 小时内录入，驳回后重新计时；超时或驳回满 3 次由平台核实录入。<a href='https://op.168tzi.com/wp/48619' target='_blank'>#48619</a>", "开盘审核可「退回补充」：押金保持冻结，只能补充凭证。<a href='https://op.168tzi.com/wp/48047' target='_blank'>#48047</a>", "可申报延期、取消、腰斩：卖出中提交后立即封盘且不能恢复；处理期间录入计时暂停。<a href='https://op.168tzi.com/wp/49945' target='_blank'>#49945</a>", "平台代录的赛果，庄家可提异议。<a href='https://op.168tzi.com/wp/49942' target='_blank'>#49942</a>"]], "report": ["汇总报表", ["赛果更正或作废的差额计入执行当日，展示为「撤销结算调整」，原结算日数据不变。<a href='https://op.168tzi.com/wp/48045' target='_blank'>#48045</a>", "进行中不含开盘待审核；冻结押金包含。<a href='https://op.168tzi.com/wp/48619' target='_blank'>#48619</a>"]]};
+const V2SPEC={"live": ["赛事列表", ["封盘后带锁展示到开放录入时间（开赛后 120 分钟，后台可配），之后移除。<a href='https://op.168tzi.com/wp/49944' target='_blank'>#49944</a>", "延期的赛事展示新开赛时间与「已延期」标签。<a href='https://op.168tzi.com/wp/49945' target='_blank'>#49945</a>", "「我要开盘」必须提交赛事凭证；开盘资格被暂停时弹窗说明原因。<a href='https://op.168tzi.com/wp/48047' target='_blank'>#48047</a> <a href='https://op.168tzi.com/wp/49943' target='_blank'>#49943</a>", "单笔最多收不能超过后台上限；手动定价阈值读取后台配置。<a href='https://op.168tzi.com/wp/49948' target='_blank'>#49948</a>"]], "cmdetail": ["赛事详情（玩家）", ["赛果待审和已结算时，持有本场注单的玩家可查看最新一版赛果凭证，只展示图片，不展示庄家填写的链接与说明；庄家未上传图片时显示「庄家未上传图片，凭证由平台核对」。<a href='https://op.168tzi.com/wp/48047' target='_blank'>#48047</a>", "「赛果有误」入口：赛果待审期间，以及首次结算后 24 小时内，每人每版赛果一次。<a href='https://op.168tzi.com/wp/49942' target='_blank'>#49942</a>", "更正后展示新比分与原比分；作废展示投注已退回。<a href='https://op.168tzi.com/wp/48045' target='_blank'>#48045</a>"]], "history": ["历史注单", ["赛果待审展示「录入比分（审核中）」，可提异议。<a href='https://op.168tzi.com/wp/49942' target='_blank'>#49942</a>", "更正后展示新输赢与「赛果已更正」；作废的注单状态为取消，投注全额退回。<a href='https://op.168tzi.com/wp/48045' target='_blank'>#48045</a>"]], "sell": ["我的坐庄与开盘详情", ["录入赛果必须提交凭证，重新录入需重新提交。<a href='https://op.168tzi.com/wp/48047' target='_blank'>#48047</a>", "开放录入后 12 小时内录入，驳回后重新计时；超时或驳回满 3 次由平台核实录入。<a href='https://op.168tzi.com/wp/48619' target='_blank'>#48619</a>", "开盘审核可「退回补充」：押金保持冻结，只能补充凭证。<a href='https://op.168tzi.com/wp/48047' target='_blank'>#48047</a>", "可申报延期、取消、腰斩：卖出中提交后立即封盘且不能恢复；处理期间录入计时暂停。<a href='https://op.168tzi.com/wp/49945' target='_blank'>#49945</a>", "平台代录的赛果，庄家可提异议。<a href='https://op.168tzi.com/wp/49942' target='_blank'>#49942</a>"]], "report": ["汇总报表", ["赛果更正或作废的差额计入执行当日，展示为「撤销结算调整」，原结算日数据不变。<a href='https://op.168tzi.com/wp/48045' target='_blank'>#48045</a>", "进行中不含开盘待审核；冻结押金包含。<a href='https://op.168tzi.com/wp/48619' target='_blank'>#48619</a>"]]};
 </script>
 <script>
 /* ============ 数据：取自 kingkongsports-pc.789fin.com 线上环境 ============ */
@@ -7579,9 +7584,9 @@ const CM_SPEC={
    "④ 庄家录入赛果：比赛结束后在开盘详情底部点「录入赛果」，填入常规时间 90 分钟（含补时）比分并提交，状态转为待审核。卖单列表该盘卡片上提示「比赛已结束，请录入赛果」。",
    "⑤ 运营审核：通过则正式结算；不通过时盘仍为待审核，底部按钮变为「重新录入赛果」，重提后清除上一次的驳回信息。审核通过前不发生任何资金兑付。",
    "⑥ 已结算：按赛果兑付子单，押金解冻退回，盘详情展示本场净盈亏。",
-   "异常路径：比赛取消、延期超 48 小时、腰斩后 48 小时未恢复，由运营强制下架（与 B 端叫法统一），状态转为已撤销，全部成交撤销、投注金额全额原路退回、庄家押金全额解冻、本场不计盈亏、不抽庄家的水。",
+   "异常路径：比赛取消、延期或腰斩超过等待上限（后台可配，默认 48 小时），由运营强制下架（与 B 端叫法统一），状态转为已撤销，全部成交撤销、投注金额全额原路退回、庄家押金全额解冻、本场不计盈亏、不抽庄家的水。",
    "庄家「赛事下架」与运营「强制下架」是两个动作，结果不同：庄家下架 → 已封盘，已成交子单照常等赛果结算、未消费押金结算后退回；运营强制下架 → 已撤销，全部撤销、投注金额原路退回、押金全额解冻。",
-   "强制下架不区分原因，一律全额退回：无论是赛事异常（取消 / 延期超 48 小时 / 腰斩无法确认结果），还是风控原因（庄家违规、赔率异常、赛事不存在）。即使比赛照常进行、赛果也已产生，风控原因下架后同样不按赛果结算 —— 这类盘的交易本身被认定为无效，不能让任何一方从中获利或受损。",
+   "强制下架不区分原因，一律全额退回：无论是赛事异常（取消 / 延期超过等待上限 / 腰斩无法确认结果），还是风控原因（庄家违规、赔率异常、赛事不存在）。即使比赛照常进行、赛果也已产生，风控原因下架后同样不按赛果结算 —— 这类盘的交易本身被认定为无效，不能让任何一方从中获利或受损。",
    "状态对外收敛：开盘待审核、赛果待审核、赛果被驳回三种内部情形对庄家统一显示为「待审核」，筛选项里也只有一个「待审核」并涵盖这三种；开盘被驳回是例外，直接转为「已撤销」、押金退回、不能重新申请。区别只体现在详情页的驳回区块与底部按钮上。"]},
   {t:"底部操作区（按状态）",d:[
    "卖出中 / 已售罄：补充额度 / 停止收单。",
@@ -7704,7 +7709,7 @@ render();
   const c2=add({id:'CM024',title:'红河杯 第 1 轮',home:'红河矿业',away:'白沙渔业',time:'09-21 11:30',k:'settled',kicked:true,ended:true,ver:1,score:[2,0],evRes:res([2,0],'庄家',-30)},[['wdl_H',100]]);V2D.void(c2);
   const P={mine:false,banker:'老王盘',kicked:true,ended:true};
   add(Object.assign({},P,{id:'CM031',title:'草原杯 决赛',home:'草原骑士',away:'戈壁飞鹰',time:D(-6),k:'pending',ver:1,score:[1,2],evRes:res([1,2],'庄家',-2)}),[['wdl_H',50,1]]);
-  A.syncBets(add(Object.assign({},P,{id:'CM032',title:'南湾联赛 第 9 轮',home:'南湾港务',away:'东篱花卉',time:D(-22),k:'settled',ver:1,score:[0,0],evRes:res([0,0],'庄家',-19)}),[['wdl_H',80,1]]));
+  A.syncBets(add(Object.assign({},P,{id:'CM032',title:'南湾联赛 第 9 轮',home:'南湾港务',away:'东篱花卉',time:D(-22),k:'settled',ver:1,score:[0,0],evRes:[Object.assign(v2ev([],['https://video.example.com/nanwan'],'',D(-19)),{score:[0,0],by:'庄家'})]}),[['wdl_H',80,1]]));
   const c3=add(Object.assign({},P,{id:'CM033',title:'桥头邀请赛',home:'桥头五金',away:'柳林木业',time:D(-26),k:'settled',ver:1,score:[1,1],evRes:res([1,1],'庄家',-23)}),[['wdl_H',60,1]]);A.syncBets(c3);
   V2.objs.push({cid:'CM033',ver:1,role:'play',score:[2,1],ev:v2ev([V2PIC.score([2,1])],[],'终场前有进球',D(-20)),st:'pending',at:D(-20)});V2D.objOk(c3);
   const c4=add(Object.assign({},P,{id:'CM034',title:'北麓杯 第 2 轮',home:'北麓铁匠',away:'石湾渡口',time:D(-27),k:'settled',ver:1,score:[3,0],evRes:res([3,0],'庄家',-24)}),[['wdl_A',40,1]]);A.syncBets(c4);V2D.void(c4);

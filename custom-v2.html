@@ -583,7 +583,7 @@ input:focus{border-color:#FF8C00}
 
 <!-- ═════════ 右侧标注:私盘 · 盘口详情与投注 ═════════ -->
 <div class="spec" id="spec-cm-detail" data-page="pg-cmdetail" style="display:none">
-  <div class="v2-spec"><div class="h">二期新增 · 赛事详情（玩家）</div><ul><li>赛果待审和已结算时，持有本场注单的玩家可查看最新一版赛果凭证，不展示庄家说明。<a href="https://op.168tzi.com/wp/48047" target="_blank">#48047</a></li><li>「赛果有误」入口：赛果待审期间，以及首次结算后 24 小时内。每人每版赛果只能提一次，提交后显示处理进度与平台回复。<a href="https://op.168tzi.com/wp/49942" target="_blank">#49942</a></li><li>结算后更正的赛果展示新比分与原比分；作废的赛事展示投注已退回。<a href="https://op.168tzi.com/wp/48045" target="_blank">#48045</a></li><li>庄家自己的盘不展示玩家异议入口。</li></ul></div>
+  <div class="v2-spec"><div class="h">二期新增 · 赛事详情（玩家）</div><ul><li>赛果待审和已结算时，持有本场注单的玩家可查看最新一版赛果凭证，只展示图片，不展示庄家填写的链接与说明；庄家未上传图片时显示「庄家未上传图片，凭证由平台核对」。<a href="https://op.168tzi.com/wp/48047" target="_blank">#48047</a></li><li>「赛果有误」入口：赛果待审期间，以及首次结算后 24 小时内。每人每版赛果只能提一次，提交后显示处理进度与平台回复。<a href="https://op.168tzi.com/wp/49942" target="_blank">#49942</a></li><li>结算后更正的赛果展示新比分与原比分；作废的赛事展示投注已退回。<a href="https://op.168tzi.com/wp/48045" target="_blank">#48045</a></li><li>庄家自己的盘不展示玩家异议入口。</li></ul></div>
   <h3>赛事详情（玩家投注视角）</h3>
   <p class="sub">从赛事列表进入。<b>这是纯投注页面</b>——无论这场盘是谁开的，页面表现完全一致，不展示庄家风险区与控盘操作。庄家管理自己的盘走「坐庄 → 开盘详情」。</p>
 
@@ -754,7 +754,7 @@ input:focus{border-color:#FF8C00}
       <br><b>卖单列表卡片</b>不加驳回标识，只在卡片内给一行红色提示，<b>不展示原因正文</b>——列表只负责让庄家知道哪条需要处理，具体原因进详情看。不依赖客服通道。赛果被驳回时状态标签为「待审核」、提示「赛果被驳回，请进入详情查看原因并重新录入」；<b>开盘被驳回时状态标签为「已撤销」</b>、提示「开盘未通过审核，本场已撤销，如需继续请重新开盘」。</li>
     <li><b>状态对外收敛</b>：开盘待审核、赛果待审核、赛果被驳回三种内部情形，<b>对庄家统一显示为「待审核」</b>，筛选项里也只有一个「待审核」并涵盖这三种，区别只体现在详情页的驳回区块与底部按钮上。<b>开盘被驳回是例外</b>——它直接转为「已撤销」，押金退回，庄家不能重新申请、需重新开盘。</li>
     <li><b>⑥ 已结算</b>：按赛果兑付子单，押金解冻退回，盘详情展示结算明细与本场净盈亏。</li>
-    <li>异常路径：比赛取消、延期超 48 小时、腰斩后 48 小时未恢复，由<b>运营强制下架</b>（与 B 端叫法统一），状态转为<b>已撤销</b>，全部成交撤销、<b>投注金额全额原路退回</b>（含玩家在成交时已付的抽水）、庄家押金全额解冻、本场不计盈亏、不抽庄家的水。已结算的盘发现赛果有误，由后台撤销结算（二期 #48045）。</li>
+    <li>异常路径：比赛取消、延期或腰斩超过等待上限（后台可配，默认 48 小时），由<b>运营强制下架</b>（与 B 端叫法统一），状态转为<b>已撤销</b>，全部成交撤销、<b>投注金额全额原路退回</b>（含玩家在成交时已付的抽水）、庄家押金全额解冻、本场不计盈亏、不抽庄家的水。已结算的盘发现赛果有误，由后台撤销结算（二期 #48045）。</li>
   </ul>
 
   <h4>控盘操作</h4>
@@ -1003,6 +1003,10 @@ function v2ownEv(c){
     ${can?`<div class="v2-kv" style="align-items:center;margin-top:4px"><span>比赛延期、取消或中断</span><b><span class="v2-act off" onclick="v2abnOpen('${c.id}')">申报赛事异常</span></b></div>`:''}
   </div>`;
 }
+/* 玩家只看图片：不展示庄家填写的链接与说明，接口也不返回（评审口径 12-31） */
+function evPlayer(ev){
+  return ev.imgs.length?evView({imgs:ev.imgs,links:[],note:''}):'<div class="v2-hint n" style="margin:0;text-align:center;padding:18px 12px">庄家未上传图片，凭证由平台核对</div>';
+}
 function v2showEv(id,kind){
   const c=A.find(id),l=(kind==='open'?c.evOpen:c.evRes)||[];
   A.modal({title:kind==='open'?'赛事凭证':'赛果凭证',one:'关闭',body:l.slice().reverse().map((e,i)=>`<div class="v2-flat" style="${i?'':'margin-top:0'}">
@@ -1102,7 +1106,7 @@ function v2objOpen(id,role){
   const c=A.find(id),r=c.evRes&&c.evRes[c.evRes.length-1];evNew('obj');
   A.modal({title:'赛果异议',ok:'提交',
     body:`<div class="v2-kv"><span>当前比分</span><b><b style="font-weight:700">${v2sc(c.score)}</b>${r?` · <span class="v2-link" onclick="var n=v2id('ob-ev');n.style.display=n.style.display?'':'none'">查看赛果凭证</span>`:''}</b></div>
-      ${r?`<div id="ob-ev" class="v2-flat" style="display:none">${evView(r)}</div>`:''}
+      ${r?`<div id="ob-ev" class="v2-flat" style="display:none">${role==='play'?evPlayer(r):evView(r)}</div>`:''}
       <div class="v2-lab">正确比分<i>*</i></div>${v2scoreIn(c,'ob')}<div class="v2-flat" id="ev-obj"></div>`,
     mount:()=>evMount('ev-obj','obj',V2TIP.obj),
     onOk:()=>{
@@ -1132,7 +1136,7 @@ function v2match(c){
   if((k==='pending'||k==='settled')&&bet&&!c.mine)h.push(`<div class="v2-box" style="padding:10px 12px"><div class="v2-kv" style="align-items:center"><span class="v2-link" style="color:#E07A00" onclick="v2playerEv('${c.id}')">${r?'查看赛果凭证':''}</span><b>${v2objBtn(c,'play')}</b></div></div>`);
   return h.join('');
 }
-function v2playerEv(id){const c=A.find(id),r=c.evRes[c.evRes.length-1];A.modal({title:'赛果凭证',one:'关闭',body:`<div class="v2-kv" style="margin-bottom:8px"><span>比分 ${v2sc(r.score)}</span><b>${r.at}</b></div>${evView(r)}`})}
+function v2playerEv(id){const c=A.find(id),r=c.evRes[c.evRes.length-1];A.modal({title:'赛果凭证',one:'关闭',body:`<div class="v2-kv" style="margin-bottom:8px"><span>比分 ${v2sc(r.score)}</span><b>${r.at}</b></div>${evPlayer(r)}`})}
 /* 买单卡片附加信息 */
 function v2buy(cid){
   const c=A.find(cid);if(!c)return '';
@@ -1169,12 +1173,12 @@ const V2D={
   expire:c=>{c.objEnd=true},
   abCancel:c=>{c.closeWhy='比赛取消';c.abn=null;v2close(c)},
   abDelay:c=>{const a=c.abn,o=v2parse(c.delay||c.time),t=a.newT&&v2parse(a.newT)?v2parse(a.newT):o+24*3600e3;c.abn=null;
-    if(t-o>V2.waitH*3600e3){c.closeWhy='延期超过 48 小时';v2close(c);return}
+    if(t-o>V2.waitH*3600e3){c.closeWhy=`延期超过 ${V2.waitH} 小时`;v2close(c);return}
     c.delay=c.delay||c.time;c.time=v2fmt(t);A.set(c,'sealed');c.score=null;c.rejN=0;c.kicked=false;c.ended=false;c.dl=null;c.remain=null},
   abWait:c=>{const a=c.abn;a.st='waiting';a.until=a.type==='腰斩'?v2after(V2.waitH):v2parse(c.time)+V2.waitH*3600e3},
   abNo:c=>{c.abn.st='rejected';c.abn.msg='主办方页面显示比赛如期进行，申报不属实。';v2resume(c)},
   abBack:c=>{const y=c.abn.type==='腰斩';if(y){c.abn=null;c.remain=null;A.set(c,'sealed');V2D.end(c)}else{c.abn.newT=v2fmt(v2parse(c.time)+30*3600e3);V2D.abDelay(c)}},
-  abForce:c=>{c.closeWhy=c.abn.type==='腰斩'?'腰斩无法确认结果':'延期超过 48 小时';c.abn=null;v2close(c)},
+  abForce:c=>{c.closeWhy=c.abn.type==='腰斩'?'腰斩无法确认结果':`延期超过 ${V2.waitH} 小时`;c.abn=null;v2close(c)},
   objNo:c=>{const o=v2obj(c);o.st='no';o.reply='经核对记分牌与主办方公告，90 分钟比分无误。'},
   objOk:c=>{const o=v2obj(c);o.st='ok';o.reply=`经核实，正确比分为 ${v2sc(o.score)}，已处理。`;
     if(A.key(c)==='settled')v2fix(c,o.score,true);else V2D.reject(c)}
@@ -1195,7 +1199,7 @@ function v2acts(c){
   if(k==='auditing')L.push(['approveOpen','运营：开盘审核通过'],['suppBack','运营：退回补充凭证'],['rejectOpen','运营：驳回开盘']);
   if(k==='supp')L.push(['autoRej','时间：到开赛仍未补充']);
   if(a==='pending'){
-    if(c.abn.type==='延期')L.push(c.abn.tbd?['abWait','运营：确认延期，等待恢复']:['abDelay','运营：确认延期（超 48 小时则下架）']);
+    if(c.abn.type==='延期')L.push(c.abn.tbd?['abWait','运营：确认延期，等待恢复']:['abDelay',`运营：确认延期（超 ${V2.waitH} 小时则下架）`]);
     if(c.abn.type==='取消')L.push(['abCancel','运营：确认取消，全额退回']);
     if(c.abn.type==='腰斩')L.push(['abWait','运营：确认腰斩，等待恢复']);
     L.push(['abNo','运营：申报不属实，驳回']);
@@ -1223,7 +1227,8 @@ function v2demo(){
     <div class="dg">凭证弹窗</div><button onclick="evSample()">添加示例图片</button><button onclick="evSample(1)">添加一张上传失败的图片</button>
     <div class="dg">全局</div>
     <button onclick="V2.susp=V2.susp?null:{until:v2fmt(v2after(7*24)),reason:'近 30 天多次逾期未录入赛果'};v2demo()">${V2.susp?'恢复开盘资格':'暂停开盘资格 7 天'}</button>
-    <button onclick="V2.openMin=V2.openMin===120?90:120;A.refresh();v2demo()">开放录入时间：${V2.openMin} 分钟（点击切换）</button></div>`:''}`;
+    <button onclick="V2.openMin=V2.openMin===120?90:120;A.refresh();v2demo()">开放录入时间：${V2.openMin} 分钟（点击切换）</button>
+    <button onclick="V2.waitH=V2.waitH===48?72:48;A.refresh();v2demo()">延期 / 腰斩等待上限：${V2.waitH} 小时（点击切换）</button></div>`:''}`;
 }
 /* 二期适配器（H5） */
 const A={
@@ -6103,7 +6108,7 @@ cmNowMD=()=>+A.now()/60000;
   /* 别人的盘，本人是玩家 */
   const P={mine:false,banker:'老王盘',kicked:true,ended:true};
   add(Object.assign({},P,{id:'CM021',title:'草原杯 决赛',home:'草原骑士',away:'戈壁飞鹰',time:D(-6),state:'pending',ver:1,score:[1,2],evRes:res([1,2],'庄家',-2)}),[['wdl_H',50,1]]);
-  const c22=add(Object.assign({},P,{id:'CM022',title:'南湾联赛 第 9 轮',home:'南湾港务',away:'东篱花卉',time:D(-22),state:'settled',ver:1,score:[0,0],evRes:res([0,0],'庄家',-19)}),[['wdl_H',80,1]]);A.syncBets(c22);
+  const c22=add(Object.assign({},P,{id:'CM022',title:'南湾联赛 第 9 轮',home:'南湾港务',away:'东篱花卉',time:D(-22),state:'settled',ver:1,score:[0,0],evRes:[Object.assign(v2ev([],['https://video.example.com/nanwan'],'',D(-19)),{score:[0,0],by:'庄家'})]}),[['wdl_H',80,1]]);A.syncBets(c22);
   const c23=add(Object.assign({},P,{id:'CM023',title:'桥头邀请赛',home:'桥头五金',away:'柳林木业',time:D(-26),state:'settled',ver:1,score:[1,1],evRes:res([1,1],'庄家',-23)}),[['wdl_H',60,1]]);A.syncBets(c23);
   V2.objs.push({cid:'CM023',ver:1,role:'play',score:[2,1],ev:v2ev([V2PIC.score([2,1])],[],'终场前有进球',D(-20)),st:'pending',at:D(-20)});V2D.objOk(c23);
   const c24=add(Object.assign({},P,{id:'CM024',title:'北麓杯 第 2 轮',home:'北麓铁匠',away:'石湾渡口',time:D(-27),state:'settled',ver:1,score:[3,0],evRes:res([3,0],'庄家',-24)}),[['wdl_A',40,1]]);A.syncBets(c24);V2D.void(c24);
