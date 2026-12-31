@@ -1452,6 +1452,9 @@ table.res.rep .sumrow td{background:var(--surface-3);font-weight:600}
 .v2-spec a{color:#1F5DA8}
 @media(max-width:700px){.v2-demo{left:8px;bottom:84px}}
 
+.v2-dot,.bnav .bdot{background:#FF1515;color:#fff;font-size:11px;line-height:16px;font-style:normal;font-weight:600;min-width:16px;height:16px;border-radius:8px;padding:0 4px;text-align:center;box-sizing:border-box;flex:none}
+.bnav .bdot{position:absolute;top:2px;left:calc(50% + 6px);align-items:center;justify-content:center;letter-spacing:0}
+
 .v2-hint{font-size:13px}.v2-demo{bottom:14px}.modal .cf-body{color:inherit}.bd-leg .v2-hint{display:inline-block}
 </style>
 </head>
@@ -1774,6 +1777,18 @@ function v2match(c){
   return h.join('');
 }
 function v2playerEv(id){const c=A.find(id),r=c.evRes[c.evRes.length-1];A.modal({title:'赛果凭证',one:'关闭',body:`<div class="v2-kv" style="margin-bottom:8px"><span>比分 ${v2sc(r.score)}</span><b>${r.at}</b></div>${evPlayer(r)}`})}
+/* ───────── 坐庄待处理（红点与排序，OP 48619） ───────── */
+/* 只算庄家现在就要动手的：待录赛果、赛果被驳回待重录、凭证待补充。异常申报处理中 / 等待恢复、逾期未录都不算 */
+function v2todo(c){
+  if(!c.mine||(c.abn&&['pending','waiting'].includes(c.abn.st)))return false;
+  const k=A.key(c);return k==='supp'||k==='rejected'||(k==='sealed'&&!!c.ended);
+}
+const v2todoN=()=>CM.filter(v2todo).length;
+const v2badge=()=>{const n=v2todoN();return n>99?'99+':n?String(n):''};
+/* 截止时间：待补充凭证取开赛时间，其余取录入截止时间 */
+const v2due=c=>A.key(c)==='supp'?(v2parse(c.time)||Infinity):(c.dl||Infinity);
+/* 待处理的排最前，按截止时间从近到远；其余保持原顺序 */
+const v2sort=l=>{const t=l.filter(v2todo).sort((a,b)=>v2due(a)-v2due(b));return t.concat(l.filter(c=>!v2todo(c)))};
 /* 买单卡片附加信息 */
 function v2buy(cid){
   const c=A.find(cid);if(!c)return '';
@@ -1784,8 +1799,8 @@ function v2buy(cid){
   else if(c.delay&&k!=='settled')t=`已延期，新开赛时间 ${c.time}`;
   else if(k==='settled'&&c.fixFrom)t=`赛果已更正，原比分 ${v2sc(c.fixFrom)}`;
   else if(k==='closed')t=c.voided?'赛果有误，本场已作废，投注已退回':'本场已撤销，投注已退回';
-  if(!t&&!b)return '';
-  return `<div style="display:flex;align-items:center;gap:8px;margin-top:8px;min-height:26px"><span class="v2-tag ${k==='closed'?'r':k==='settled'?'':'w'}" style="white-space:normal;line-height:1.6">${t||'如比分有误可提出异议'}</span><span style="margin-left:auto">${b}</span></div>`;
+  if(!t&&b)t='如比分有误可提出异议';
+  return `<div style="display:flex;align-items:center;gap:8px;margin-top:8px;min-height:26px;flex-wrap:wrap">${t?`<span class="v2-tag ${k==='closed'?'r':k==='settled'?'':'w'}" style="white-space:normal;line-height:1.6">${t}</span>`:''}<span style="margin-left:auto;display:flex;gap:8px">${b}<span class="v2-act off" onclick="event.stopPropagation();A.openMatch('${c.id}')">查看赛事</span></span></div>`;
 }
 
 /* ───────── 演示操作：模拟时间推移与运营处理 ───────── */
@@ -1855,6 +1870,7 @@ function v2acts(c){
 }
 function v2run(k,id){const c=A.find(id);V2D[k](c);A.refresh();v2demo()}
 function v2demo(){
+  if(A.badge)A.badge();
   let d=v2id('v2-demo');if(!d){d=document.createElement('div');d.id='v2-demo';d.className='v2-demo';document.body.appendChild(d)}
   const c=A.cur(),L=c?v2acts(c):[];
   d.innerHTML=`<header onclick="V2.demoOpen=!V2.demoOpen;v2demo()">演示操作<span>${V2.demoOpen?'收起':'展开'}</span></header>${V2.demoOpen?`<div class="bd">
@@ -1882,6 +1898,8 @@ const A={
   bal:v=>{S.balance+=v},hasBet:id=>S.cmBets.some(b=>b.cmId===id),
   settleAt:(c,s)=>{const b=c.score;c.score=s;const r=cmSettle(c);c.score=b;return r},
   cur:()=>S.page==='cmown'?A.find(S.cmOwn):S.page==='cmdetail'?A.find(S.cmCur):null,
+  /* 从历史注单进赛事详情，返回时回到原来的页签、筛选与滚动位置 */
+  openMatch(id){A.from=window.scrollY;cmOpen(id);window.scrollTo(0,0)},
   modal(o){cmConfirm({title:o.title,body:o.body,okText:o.one||o.ok,hideCancel:!!o.one,onOk:()=>o.onOk?o.onOk():undefined});if(o.mount)o.mount()},
   refresh:()=>render(),
   syncBets(c){
@@ -1893,7 +1911,7 @@ const A={
 };
 const v2net=c=>c.origNet!==undefined?c.origNet:cmNet(c);
 const v2adj=ds=>ds===A.day()&&V2.adj.length?+V2.adj.filter(a=>a.side==='cm').reduce((s,a)=>s+a.amt,0).toFixed(2):null;
-const V2SPEC={"live": ["赛事列表", ["封盘后带锁展示到开放录入时间（开赛后 120 分钟，后台可配），之后移除。<a href='https://op.168tzi.com/wp/49944' target='_blank'>#49944</a>", "延期的赛事展示新开赛时间与「已延期」标签。<a href='https://op.168tzi.com/wp/49945' target='_blank'>#49945</a>", "「我要开盘」必须提交赛事凭证；开盘资格被暂停时弹窗说明原因。<a href='https://op.168tzi.com/wp/48047' target='_blank'>#48047</a> <a href='https://op.168tzi.com/wp/49943' target='_blank'>#49943</a>", "单笔最多收不能超过后台上限；手动定价阈值读取后台配置。<a href='https://op.168tzi.com/wp/49948' target='_blank'>#49948</a>"]], "cmdetail": ["赛事详情（玩家）", ["赛果待审和已结算时，持有本场注单的玩家可查看最新一版赛果凭证，只展示图片，不展示庄家填写的链接与说明；庄家未上传图片时显示「庄家未上传图片，凭证由平台核对」。<a href='https://op.168tzi.com/wp/48047' target='_blank'>#48047</a>", "「赛果有误」入口：赛果待审期间，以及首次结算后 24 小时内，每人每版赛果一次。<a href='https://op.168tzi.com/wp/49942' target='_blank'>#49942</a>", "更正后展示新比分与原比分；作废展示投注已退回。<a href='https://op.168tzi.com/wp/48045' target='_blank'>#48045</a>"]], "history": ["历史注单", ["赛果待审展示「录入比分（审核中）」，可提异议。<a href='https://op.168tzi.com/wp/49942' target='_blank'>#49942</a>", "更正后展示新输赢与「赛果已更正」；作废的注单状态为取消，投注全额退回。<a href='https://op.168tzi.com/wp/48045' target='_blank'>#48045</a>"]], "sell": ["我的坐庄与开盘详情", ["录入赛果必须提交凭证，重新录入需重新提交。<a href='https://op.168tzi.com/wp/48047' target='_blank'>#48047</a>", "开放录入后 12 小时内录入，驳回后重新计时；超时或驳回满 3 次由平台核实录入。<a href='https://op.168tzi.com/wp/48619' target='_blank'>#48619</a>", "开盘审核可「退回补充」：押金保持冻结，只能补充凭证。<a href='https://op.168tzi.com/wp/48047' target='_blank'>#48047</a>", "可申报延期、取消、腰斩：卖出中提交后立即封盘且不能恢复；处理期间录入计时暂停。<a href='https://op.168tzi.com/wp/49945' target='_blank'>#49945</a>", "平台代录的赛果，庄家可提异议。<a href='https://op.168tzi.com/wp/49942' target='_blank'>#49942</a>"]], "report": ["汇总报表", ["赛果更正或作废的差额计入执行当日，展示为「撤销结算调整」，原结算日数据不变。<a href='https://op.168tzi.com/wp/48045' target='_blank'>#48045</a>", "进行中不含开盘待审核；冻结押金包含。<a href='https://op.168tzi.com/wp/48619' target='_blank'>#48619</a>"]]};
+const V2SPEC={"live": ["赛事列表", ["封盘后带锁展示到开放录入时间（开赛后 120 分钟，后台可配），之后移除。<a href='https://op.168tzi.com/wp/49944' target='_blank'>#49944</a>", "延期的赛事展示新开赛时间与「已延期」标签。<a href='https://op.168tzi.com/wp/49945' target='_blank'>#49945</a>", "「我要开盘」必须提交赛事凭证；开盘资格被暂停时弹窗说明原因。<a href='https://op.168tzi.com/wp/48047' target='_blank'>#48047</a> <a href='https://op.168tzi.com/wp/49943' target='_blank'>#49943</a>", "单笔最多收不能超过后台上限；手动定价阈值读取后台配置。<a href='https://op.168tzi.com/wp/49948' target='_blank'>#49948</a>"]], "cmdetail": ["赛事详情（玩家）", ["赛事从列表移除后，持有本场注单的玩家仍可从买单的「查看赛事」进入，只能查看，不能投注。<a href='https://op.168tzi.com/wp/48047' target='_blank'>#48047</a> <a href='https://op.168tzi.com/wp/49942' target='_blank'>#49942</a>", "赛果待审和已结算时，持有本场注单的玩家可查看最新一版赛果凭证，只展示图片，不展示庄家填写的链接与说明；庄家未上传图片时显示「庄家未上传图片，凭证由平台核对」。<a href='https://op.168tzi.com/wp/48047' target='_blank'>#48047</a>", "「赛果有误」入口：赛果待审期间，以及首次结算后 24 小时内，每人每版赛果一次。<a href='https://op.168tzi.com/wp/49942' target='_blank'>#49942</a>", "更正后展示新比分与原比分；作废展示投注已退回。<a href='https://op.168tzi.com/wp/48045' target='_blank'>#48045</a>"]], "history": ["历史注单", ["每张球友盘注单增加「查看赛事」，未结算、已结算、已取消都展示；从详情返回时回到原来的位置。<a href='https://op.168tzi.com/wp/48047' target='_blank'>#48047</a> <a href='https://op.168tzi.com/wp/49942' target='_blank'>#49942</a>", "赛果待审展示「录入比分（审核中）」，可提异议。<a href='https://op.168tzi.com/wp/49942' target='_blank'>#49942</a>", "更正后展示新输赢与「赛果已更正」；作废的注单状态为取消，投注全额退回。<a href='https://op.168tzi.com/wp/48045' target='_blank'>#48045</a>"]], "sell": ["我的坐庄与开盘详情", ["「我的坐庄」入口展示红色数字，为待处理的赛事场数：待录赛果、赛果被驳回待重录、凭证待补充。处理完才减少，超过 99 显示 99+；逾期未录、异常申报处理中、等待恢复不计入。<a href='https://op.168tzi.com/wp/48619' target='_blank'>#48619</a> <a href='https://op.168tzi.com/wp/48047' target='_blank'>#48047</a>", "待处理的赛事排在最前，按截止时间从近到远；其余按原有顺序。<a href='https://op.168tzi.com/wp/48619' target='_blank'>#48619</a>", "录入赛果必须提交凭证，重新录入需重新提交。<a href='https://op.168tzi.com/wp/48047' target='_blank'>#48047</a>", "开放录入后 12 小时内录入，驳回后重新计时；超时或驳回满 3 次由平台核实录入。<a href='https://op.168tzi.com/wp/48619' target='_blank'>#48619</a>", "开盘审核可「退回补充」：押金保持冻结，只能补充凭证。<a href='https://op.168tzi.com/wp/48047' target='_blank'>#48047</a>", "可申报延期、取消、腰斩：卖出中提交后立即封盘且不能恢复；处理期间录入计时暂停。<a href='https://op.168tzi.com/wp/49945' target='_blank'>#49945</a>", "平台代录的赛果，庄家可提异议。<a href='https://op.168tzi.com/wp/49942' target='_blank'>#49942</a>"]], "report": ["汇总报表", ["赛果更正或作废的差额计入执行当日，展示为「撤销结算调整」，原结算日数据不变。<a href='https://op.168tzi.com/wp/48045' target='_blank'>#48045</a>", "进行中不含开盘待审核；冻结押金包含。<a href='https://op.168tzi.com/wp/48619' target='_blank'>#48619</a>"]]};
 </script>
 <script>
 /* ============ 数据：取自 kingkongsports-pc.789fin.com 线上环境 ============ */
@@ -3538,7 +3556,7 @@ function renderSide(){
       ||(key==="mybuy"&&S.page==="history")
       ||(key==="sell"&&S.page==="own");
     const b=el("button","sb-item"+(on?" on":""),
-      `<span class="lbl">${ic}<span>${name}</span></span>${["report","cmnew"].includes(key)?"":`<span class="sb-cnt">${cnt}</span>`}`);
+      `<span class="lbl">${ic}<span>${name}</span>${key==="sell"&&v2badge()?`<i class="v2-dot" title="待处理的坐庄赛事">${v2badge()}</i>`:""}</span>${["report","cmnew"].includes(key)?"":`<span class="sb-cnt">${cnt}</span>`}`);
     b.dataset.k=key;
     /* 我要开盘与其他菜单同样式（黑色、未选中），不做高亮 */
     b.onclick=()=>{
@@ -6222,7 +6240,7 @@ function renderCmDetail(m){
   b.innerHTML=`<button class="icon-btn" id="back">↩</button>
     <button class="bar-title cm-switch" id="cmSw" style="margin:0 auto">${esc(c.title||c.league)} <span class="caret">▾</span></button>
     <div class="bar-right"></div>`;
-  $("#back",b).onclick=()=>{S.cmLive=false;S.page=S.cmFrom||"sport";render()};
+  $("#back",b).onclick=()=>{S.cmLive=false;S.page=S.cmFrom||"sport";render();if(A.from!=null&&S.page==="history")window.scrollTo(0,A.from);A.from=null};
   $("#cmSw",b).onclick=()=>cmSwitchPanel(c);
   m.appendChild(b);
 
@@ -7269,7 +7287,7 @@ function cmFiltered(){
   return cmMine().slice().sort((a,b)=>cmMin(b.time)-cmMin(a.time));
 }
 function cmCards(m){
-  const list=cmFiltered();
+  const list=v2sort(cmFiltered());
   if(!list.length){m.appendChild(emptyBox("还没有坐庄，点左侧导航「我要开盘」创建"));return}
   const box=el("div","simple");
   const t=el("table","res betlist selllist");
@@ -7400,7 +7418,7 @@ const CM_SPEC={
    "空态：无赛事时提示「暂无进行中的赛事」，并引导到左侧导航「我要开盘」。"]},
   {t:"列表展示窗口与排序",d:[
    "只显示已到开盘时间的赛事。",
-   "开赛后继续展示 90 分钟：此时赛事已封盘，玩家仍可在列表找到并进入详情，但不能投注；超过 120 分钟从列表移除，庄家仍可在「我的坐庄」里管理。",
+   "开赛后继续展示 120 分钟（后台可配）：此时赛事已封盘，玩家仍可在列表找到并进入详情，但不能投注；超过 120 分钟从列表移除，庄家仍可在「我的坐庄」里管理。",
    "按开赛时间正序排列。"]},
   {t:"行结构与赔率格",d:[
    "比赛行三列固定：全场独赢 / 全场让球 / 全场大/小；完整玩法走队名下方的「全部 N ›」进详情。列表行不展示比赛状态。",
@@ -7502,7 +7520,7 @@ const CM_SPEC={
    "PC 差异：PC 用表格行承载 H5 的盘卡片，字段与口径一致；分享按钮因 PC 不做分享而不出现。"]},
   {t:"我要开盘 · 赛事信息",d:[
    "赛事名称、主客队名与队徽、开赛时间与开盘时间（并排，均必填）、赛事直播地址（选填）。",
-   "开盘时间字段名后带 ⓘ，说明开盘时间、封盘时间（固定开赛前 5 分钟，庄家不可配置）与列表展示窗口（开赛后 90 分钟）。",
+   "开盘时间字段名后带 ⓘ，说明开盘时间、封盘时间（固定开赛前 5 分钟，庄家不可配置）与列表展示窗口（开赛后 120 分钟，后台可配）。",
    "队徽支持上传图片：点队徽方块弹出选择面板，上方为上传区（PNG / JPG，建议正方形，不超过 2MB），下方保留内置图标供快速选择；已上传时可「移除图片，改用图标」。上传后在表单与赛事列表、详情中按图片展示，正式版需上传到服务器后回填图片地址。",
    "必填校验按字段就地提示：刚打开不标红；字段被编辑过或点过提交后，不合法字段边框变红、下方给一行红色说明。",
    "「提交申请」按钮固定在弹窗底部，不随内容滚动；按钮左侧一行说明：提交后需运营审核，通过才上架；押金在提交时冻结，未通过则退回。"]},
